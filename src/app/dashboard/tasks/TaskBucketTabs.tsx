@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleDot, CheckCircle2, XCircle, Layers } from "lucide-react";
+import { CircleDot, CheckCircle2, XCircle, Layers, FileClock } from "lucide-react";
 import { TASK_BUCKETS, type TaskBucketKey } from "@/lib/tasks/buckets";
 
 const ICON = { open: CircleDot, completed: CheckCircle2, closed: XCircle, all: Layers } as const;
@@ -9,18 +9,25 @@ export function TaskBucketTabs({
   params,
   active,
   counts,
+  defaultKey = "open",
+  draftCount,
 }: {
   params: Record<string, string | undefined>;
-  active: TaskBucketKey | null;
+  active: TaskBucketKey | "drafts" | null;
   counts: Record<TaskBucketKey, number>;
+  /** The button the page opens on when none is chosen (so its link needs no ?bucket=). */
+  defaultKey?: TaskBucketKey;
+  /** How many drafts the person may see; the Drafts button is shown after All. */
+  draftCount?: number;
 }) {
-  function href(key: TaskBucketKey) {
+  function href(key: TaskBucketKey | "drafts") {
     const next = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
       // A button replaces whatever else picked the status, and starts from page 1.
       if (v && !["bucket", "status", "approval", "page", "task"].includes(k)) next.set(k, v);
     }
-    if (key !== "open") next.set("bucket", key);
+    if (key === "drafts") next.set("bucket", "drafts");
+    else if (key !== defaultKey) next.set("bucket", key);
     const qs = next.toString();
     return qs ? `/dashboard/tasks?${qs}` : "/dashboard/tasks";
   }
@@ -52,6 +59,24 @@ export function TaskBucketTabs({
           </Link>
         );
       })}
+      {draftCount !== undefined && (
+        <Link
+          href={href("drafts")}
+          title="Tasks saved as a draft and not created yet"
+          aria-current={active === "drafts" ? "page" : undefined}
+          className={`rounded-lg border-2 flex items-center gap-2 font-semibold transition-colors px-4 py-2 text-sm ${
+            active === "drafts"
+              ? "bg-primary text-primary-foreground border-primary shadow-sm"
+              : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-accent"
+          }`}
+        >
+          <FileClock className="size-4" />
+          Drafts
+          <span className={`rounded-full px-2 text-xs font-bold tabular-nums ${active === "drafts" ? "bg-primary-foreground text-primary" : "bg-secondary text-foreground"}`}>
+            {draftCount}
+          </span>
+        </Link>
+      )}
     </nav>
   );
 }

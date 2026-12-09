@@ -15,6 +15,7 @@ import { withTenant } from "@/db/client";
 import type { SessionUser } from "@/lib/auth/session";
 import { AMC_MODE_LABEL } from "@/db/schema";
 import { AddAmcMeetingButton } from "@/components/amc-empanelments/AddAmcMeetingButton";
+import { ExpandableNote } from "@/components/amc-empanelments/ExpandableNote";
 import { amcParticipantSql } from "@/lib/amc/meeting-participation";
 
 type MeetingRow = {
@@ -134,12 +135,12 @@ export async function AmcMeetingsView({
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">{m.attendees || "—"}</td>
                   <td className="px-3 py-2 text-muted-foreground">{m.collaborator_names || "—"}</td>
-                  {/* Wrap on an inner div: .table-scroll forces nowrap on the cell itself. */}
+                  {/* Three lines in the table, the whole text in a popup on click. */}
                   <td className="px-3 py-2">
-                    <div className="w-max max-w-xs whitespace-pre-wrap break-words">{m.notes || "—"}</div>
+                    <ExpandableNote text={m.notes} title={`Notes — ${m.amc_name}: ${m.subject}`} />
                   </td>
                   <td className="px-3 py-2">
-                    <div className="w-max max-w-xs whitespace-pre-wrap break-words">{m.follow_up || "—"}</div>
+                    <ExpandableNote text={m.follow_up} title={`Follow-up — ${m.amc_name}: ${m.subject}`} />
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">{m.author_name || "—"}</td>
                 </tr>

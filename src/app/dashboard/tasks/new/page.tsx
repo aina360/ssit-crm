@@ -32,6 +32,7 @@ import {
   ShieldCheck,
   Timer,
   Tag as TagIcon,
+  FileClock,
 } from "lucide-react";
 import { InvestorLookup } from "@/components/common/InvestorLookup";
 import { RmSelector } from "@/components/common/RmSelector";
@@ -156,6 +157,38 @@ export default function NewTaskPage() {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [titleTouched, setTitleTouched] = useState(false);
 
+  // ── Drafts ──
+  // ?draft=<id> reopens a saved draft; saving again updates it, creating the task deletes it.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("draft");
+    if (!id) return;
+    let alive = true;
+    fetch(`/api/drafts/${id}`)
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!alive) return;
+        if (!r.ok || !j.draft) {
+          setErr(j.error ?? "That draft could not be opened.");
+          return;
+        }
+        const d = (j.draft.payload ?? {}) as Record<string, any>;
+        setDraftId(id);
+        if (d.form && typeof d.form === "object") setForm((s) => ({ ...s, ...d.form }));
+        if (Array.isArray(d.checklist)) setChecklist(d.checklist);
+        if (typeof d.templateId === "string") setTemplateId(d.templateId);
+        if (d.activity?.mode) {
+          setActivityMode(true);
+          if (ACTIVITY_KINDS.some((a) => a.key === d.activity.kind)) setActivityKind(d.activity.kind);
+          if (typeof d.activity.otherName === "string") setOtherActivityName(d.activity.otherName);
+        }
+        setTitleTouched(true);
+      })
+      .catch(() => { if (alive) setErr("That draft could not be opened."); });
+    return () => { alive = false; };
+  }, []);
+
   // Assigning a task to someone ELSE needs task.assign.others — the POST
   // enforces it. Read it up front and offer what will actually work, rather
   // than offering the department and failing on submit once everything has
@@ -249,6 +282,32 @@ export default function NewTaskPage() {
     setForm((s) => ({ ...s, [k]: v }));
   }
 
+  async function saveDraft() {
+    setDraftBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch("/api/drafts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: draftId ?? undefined,
+          kind: "task",
+          title: activity ? activityTitle : form.title.trim(),
+          payload: { form, checklist, templateId, activity: { mode: activityMode, kind: activityKind, otherName: otherActivityName } },
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(j.error ?? `Could not save the draft (${res.status})`);
+        return;
+      }
+      toast.success(attachments.length ? "Saved to drafts — pick the files again when you create the task" : "Saved to drafts");
+      router.push("/dashboard/tasks?bucket=drafts");
+    } finally {
+      setDraftBusy(false);
+    }
+  }
+
   async function save() {
     if (activityMode && !activity) {
       setErr("Select a service.");
@@ -326,6 +385,9 @@ export default function NewTaskPage() {
         setErr(j.error ?? `Save failed (${res.status})`);
         return;
       }
+      // The task exists now, so the draft it came from is done with. Best effort: a draft left behind is
+      // harmless and can be discarded from the Drafts list.
+      if (draftId) void fetch(`/api/drafts/${draftId}`, { method: "DELETE" }).catch(() => {});
       // Files can only be attached once the task has an id. A failure here must
       // not read as "the task was not created" — it was; say what actually went
       // wrong and leave the user on the form with the files still picked.
@@ -946,8 +1008,18 @@ export default function NewTaskPage() {
           </Link>
           <button
             type="button"
+            onClick={saveDraft}
+            disabled={busy || draftBusy || !canCreate}
+            title={canCreate ? "Keep this form to finish later" : "Give it a title first"}
+            className="btn-secondary"
+          >
+            {draftBusy ? <Loader2 className="size-4 animate-spin" /> : <FileClock className="size-4" />}
+            Save as draft
+          </button>
+          <button
+            type="button"
             onClick={save}
-            disabled={busy || !canCreate}
+            disabled={busy || draftBusy || !canCreate}
             className="btn-primary"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}

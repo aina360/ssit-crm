@@ -399,74 +399,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
             .where(and(eq(reviewMeetings.id, id), eq(reviewMeetings.tenantId, session.tenantId)));
         }
 
-        // ─── Automation: nudge the RM if notes are still empty ─────────
-        const haveNotes = (body.meetingNotes ?? before.meetingNotes ?? "").trim().length > 0;
-        if (!haveNotes && !before.notesReminderTaskId) {
-          const notesTaskId = uuid();
-          await tx.insert(tasks).values({
-            id: notesTaskId,
-            tenantId: session.tenantId,
-            assigneeId: before.createdById ?? session.userId,
-            subjectType: taskSubjectType,
-            subjectId: taskSubjectId,
-            relatedInvestorId: before.investorId ?? null,
-            relatedLeadId: before.leadId ?? null,
-            relatedMeetingId: id,
-            type: "review_notes_pending",
-            title: `Write up notes for the review meeting`,
-            priority: "high",
-            status: "open",
-            dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-            slaDueAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          } as any);
-          await tx
-            .update(reviewMeetings)
-            .set({ notesReminderTaskId: notesTaskId } as any)
-            .where(and(eq(reviewMeetings.id, id), eq(reviewMeetings.tenantId, session.tenantId)));
-        }
-
-        // ─── Auto-schedule the NEXT review (recurring cadence) ─────────
-        // Reviews recur. On completing a review-category INVESTOR meeting,
-        // create the next scheduled review at nextReviewDate so it shows in
-        // Upcoming + fires its own T-1 reminder — unless a future review is
-        // already on this client's calendar. Best-effort (savepoint) so it can
-        // never fail the completion itself.
-        if (before.category === "review" && before.investorId) {
-          try {
-            await tx.transaction(async (sp) => {
-              const existing = await sp.execute(sql`
-                SELECT 1 FROM review_meetings
-                WHERE tenant_id = ${session.tenantId}::uuid
-                  AND investor_id = ${before.investorId}::uuid
-                  AND category = 'review'
-                  AND status IN ('scheduled', 'confirmed')
-                  AND meeting_date >= now()
-                LIMIT 1
-              `);
-              if (existing.rows.length === 0) {
-                const nextId = uuid();
-                const nextMeetingDate = new Date(`${nextReviewDate}T11:00:00`);
-                await sp.insert(reviewMeetings).values({
-                  id: nextId,
-                  tenantId: session.tenantId,
-                  investorId: before.investorId,
-                  familyId: before.familyId ?? null,
-                  createdById: before.createdById,
-                  category: "review",
-                  parentMeetingId: before.id,
-                  meetingType: before.meetingType,
-                  subject: "Next review (auto-scheduled)",
-                  meetingDate: nextMeetingDate,
-                  durationMinutes: before.durationMinutes ?? "30",
-                  meetingMode: before.meetingMode,
-                  status: "scheduled",
-                } as any);
-              }
-            });
-          } catch (e) {
-            console.warn("[review_meeting] auto-next-review skipped:", (e as Error)?.message);
-          }
-        }
+        // Completing a review no longer creates anything on its own. It used to add a
+        // "Write up notes for the review meeting" task and book the client's NEXT
+        // review ("Next review (auto-scheduled)"). Both are off per firm preference
+        // ("turn off all auto tasks"): the next review DATE is still set above, and the
+        // RM books the meeting and any follow-up task themselves.
       }
 
       // ─── No-show → re-engage task ──────────────────────────────────────

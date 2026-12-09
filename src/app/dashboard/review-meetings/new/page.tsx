@@ -15,7 +15,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export default async function NewReviewMeetingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ investorId?: string; leadId?: string; category?: string }>;
+  searchParams: Promise<{ investorId?: string; leadId?: string; category?: string; draft?: string }>;
 }) {
   const sp = await searchParams;
   const session = await requireSession();
@@ -119,6 +119,7 @@ export default async function NewReviewMeetingPage({
         preselectedInvestorId={sp.investorId}
         preselectedLeadId={sp.leadId}
         preselectedCategory={sp.category}
+        draftId={sp.draft && UUID_RE.test(sp.draft) ? sp.draft : undefined}
       />
     </div>
   );

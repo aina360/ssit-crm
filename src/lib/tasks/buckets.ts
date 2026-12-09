@@ -13,9 +13,17 @@ export const TASK_BUCKETS: ReadonlyArray<{ key: TaskBucketKey; label: string; hi
   { key: "all", label: "All", hint: "Every status", statuses: null },
 ];
 
-/** No (or an unknown) choice means Open. */
-export function parseBucket(value: string | null | undefined): TaskBucketKey {
-  return TASK_BUCKETS.find((b) => b.key === value)?.key ?? "open";
+/**
+ * With no due-date range, no choice means Open. Once a due-date range is set the page is asking "what
+ * is on those dates", so it opens on All: a task that was done that day is still that day's task.
+ */
+export function defaultBucket(params: { due_from?: string | null; due_to?: string | null }): TaskBucketKey {
+  return params.due_from || params.due_to ? "all" : "open";
+}
+
+/** No (or an unknown) choice means `fallback` (Open unless the caller says otherwise). */
+export function parseBucket(value: string | null | undefined, fallback: TaskBucketKey = "open"): TaskBucketKey {
+  return TASK_BUCKETS.find((b) => b.key === value)?.key ?? fallback;
 }
 
 export function bucketStatuses(key: TaskBucketKey): TaskStatusValue[] | null {
@@ -26,9 +34,14 @@ export function bucketStatuses(key: TaskBucketKey): TaskStatusValue[] | null {
  * Which button to light up. A Status filter or an approval view overrides the buttons: then light the
  * one that contains everything the filter asks for, or none.
  */
-export function activeBucket(value: string | null | undefined, statusFilter: string[], approval: string): TaskBucketKey | null {
+export function activeBucket(
+  value: string | null | undefined,
+  statusFilter: string[],
+  approval: string,
+  fallback: TaskBucketKey = "open"
+): TaskBucketKey | null {
   if (statusFilter.length) {
     return TASK_BUCKETS.find((b) => b.statuses && statusFilter.every((s) => (b.statuses as string[]).includes(s)))?.key ?? null;
   }
-  return approval ? null : parseBucket(value);
+  return approval ? null : parseBucket(value, fallback);
 }

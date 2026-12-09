@@ -18,10 +18,12 @@ import { AddMeetingButton } from "@/components/review-meetings/AddMeetingButton"
 import { ExportMeetingsButton } from "@/components/review-meetings/ExportMeetingsButton";
 import { MeetingsBulkTable } from "@/components/review-meetings/MeetingsBulkTable";
 import { MeetingsKanban } from "@/components/review-meetings/MeetingsKanban";
-import { LayoutList, KanbanSquare, CalendarClock, BarChart3 } from "lucide-react";
+import { LayoutList, KanbanSquare, CalendarClock, BarChart3, FileClock } from "lucide-react";
 import { can } from "@/lib/auth/rbac";
 import { isMeetingParticipantSql, meetingParticipantsLateral, meetingViewFilterSql } from "@/lib/meetings/participants";
 import { loadMeetingRmOptions } from "@/lib/meetings/export-options";
+import { DraftsList } from "@/components/drafts/DraftsList";
+import { canDeleteAnyDraft, canDraft, listDrafts } from "@/lib/drafts/access";
 
 const MEETINGS_COLUMNS = [
   { key: "date", label: "Date", required: true },
@@ -217,7 +219,9 @@ export default async function ReviewMeetingsPage({
           where: sql`${sql.join(filters, sql` AND `)}`,
         })
       : { byDesk: [], byRm: [] };
-    return { rows: meetings.rows as any[], stats: s, rms: rmRows.rows as any[], scopeUnits, scopeMembers, breakdown };
+    // Meetings saved as a draft are not meetings yet: they are listed in their own section below.
+    const drafts = canDraft(session, "meeting") ? await listDrafts(tx, session, "meeting") : [];
+    return { rows: meetings.rows as any[], stats: s, rms: rmRows.rows as any[], scopeUnits, scopeMembers, breakdown, drafts };
   });
 
   const rmOptions = (data.rms ?? []).map((r: any) => ({ value: String(r.id), label: r.name ?? "—" }));
@@ -266,6 +270,14 @@ export default async function ReviewMeetingsPage({
             >
               <CalendarClock className="size-3.5" /> Calendar
             </Link>
+            {canDraft(session, "meeting") && (
+              <Link
+                href="?drafts=1"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 border-l border-border ${sp.drafts === "1" ? "bg-brand-cyan text-white" : "bg-card text-muted-foreground hover:bg-secondary"}`}
+              >
+                <FileClock className="size-3.5" /> Drafts <span className="tabular-nums">{data.drafts.length}</span>
+              </Link>
+            )}
           </div>
           {(session.roles.includes("owner") ||
             session.roles.includes("branch_head") ||
@@ -311,6 +323,17 @@ export default async function ReviewMeetingsPage({
           byUnit={(data.breakdown.byDesk ?? []).map((d) => ({ label: d.label, count: d.n, unitValue: d.desk_id ? `d:${d.desk_id}` : null }))}
           byMember={(data.breakdown.byRm ?? []).map((r) => ({ label: r.label, count: r.n, memberId: r.rm_id }))}
         />
+      )}
+
+      {/* Drafts: meetings saved from the Schedule meeting form and not scheduled yet. */}
+      {(data.drafts.length > 0 || sp.drafts === "1") && canDraft(session, "meeting") && (
+        <details open={sp.drafts === "1"} className="space-y-2">
+          <summary className="cursor-pointer text-sm font-semibold flex items-center gap-2">
+            <FileClock className="size-4 text-brand-cyan" /> Drafts
+            <span className="chip bg-secondary text-[10px]">{data.drafts.length}</span>
+          </summary>
+          <DraftsList rows={data.drafts} kind="meeting" currentUserId={session.userId} canDeleteAny={canDeleteAnyDraft(session)} />
+        </details>
       )}
 
       {todays.length > 0 && (

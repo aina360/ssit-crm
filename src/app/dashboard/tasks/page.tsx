@@ -18,10 +18,12 @@ import { dateRangeCond } from "@/lib/filters/date-range";
 import { CustomViews } from "@/components/common/CustomViews";
 import { TaskViewSelect } from "./TaskViewSelect";
 import { TaskBucketTabs } from "./TaskBucketTabs";
-import { TASK_BUCKETS, activeBucket, bucketStatuses, parseBucket, type TaskBucketKey, type TaskStatusValue } from "@/lib/tasks/buckets";
+import { TASK_BUCKETS, activeBucket, bucketStatuses, defaultBucket, parseBucket, type TaskBucketKey, type TaskStatusValue } from "@/lib/tasks/buckets";
 import { TaskList } from "./TaskList";
 import { TaskKanban } from "./TaskKanban";
 import { OtherActivityButton } from "./OtherActivityButton";
+import { DraftsList } from "@/components/drafts/DraftsList";
+import { canDeleteAnyDraft, canDraft, countDrafts, listDrafts } from "@/lib/drafts/access";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +72,11 @@ export default async function TasksPage({
     : "created";
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const PAGE_SIZE = 50;
+  // Open, unless a due-date range is set (then every status on those dates).
+  const bucketDefault = defaultBucket(sp);
+  // Drafts are forms saved for later, not tasks: they have their own button and list.
+  const draftsAllowed = canDraft(session, "task");
+  const showDrafts = draftsAllowed && sp.bucket === "drafts" && !isKanban;
 
   // Users with task.view.all see the whole firm; everyone else (RM, team
   // member) sees only what they're assigned to or created — matching the
@@ -139,7 +146,7 @@ export default async function TasksPage({
     if (!isKanban) {
       if (statusFilter.length) conds.push(inArray(tasks.status, statusFilter as any));
       else if (!approval) {
-        const wanted = bucketStatuses(parseBucket(sp.bucket));
+        const wanted = bucketStatuses(parseBucket(sp.bucket, bucketDefault));
         if (wanted) conds.push(inArray(tasks.status, wanted));
       }
     }
@@ -246,7 +253,9 @@ export default async function TasksPage({
           where: sql`${where ?? sql`TRUE`}`,
         })
       : { byDesk: [], byRm: [] };
-    return { rows, statusRows, rms: rmRows.rows as any[], total, tags: tagRows.rows as any[], scopeUnits, scopeMembers, kpi, breakdown };
+    const draftCount = draftsAllowed ? await countDrafts(tx, session, "task") : undefined;
+    const drafts = showDrafts ? await listDrafts(tx, session, "task") : [];
+    return { rows, statusRows, rms: rmRows.rows as any[], total, tags: tagRows.rows as any[], scopeUnits, scopeMembers, kpi, breakdown, draftCount, drafts };
   });
 
   const rmOptions = (result.rms ?? []).map((r: any) => ({ value: String(r.id), label: r.name ?? "—" }));
@@ -314,11 +323,15 @@ export default async function TasksPage({
         />
       )}
 
-      {!isKanban && <TaskBucketTabs params={sp} active={activeBucket(sp.bucket, statusFilter, approval)} counts={bucketCounts} />}
+      {!isKanban && <TaskBucketTabs params={sp} active={showDrafts ? "drafts" : activeBucket(sp.bucket, statusFilter, approval, bucketDefault)} counts={bucketCounts} defaultKey={bucketDefault} draftCount={result.draftCount} />}
+
+      {showDrafts ? (
+        <DraftsList rows={result.drafts} kind="task" currentUserId={session.userId} canDeleteAny={canDeleteAnyDraft(session)} />
+      ) : null}
 
       {/* Search + filter + sort + view — rendered inside the table header (list)
           or above the board (kanban). */}
-      {(() => {
+      {showDrafts ? null : (() => {
         const toolbar = (
       <CompactFilterBar
         bare

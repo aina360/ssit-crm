@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Loader2, Save, Users, Sparkles, User, ChevronsUpDown, Video, AlertTriangle } from "lucide-react";
+import { Calendar, Loader2, Save, Users, Sparkles, User, ChevronsUpDown, Video, AlertTriangle, FileClock } from "lucide-react";
 import { CollaboratorSelect } from "@/components/common/CollaboratorSelect";
 import { RmSelector } from "@/components/common/RmSelector";
 import { SelectField } from "@/components/ui/SelectField";
@@ -83,6 +83,8 @@ export function ScheduleMeetingForm({
   preselectedLeadId,
   preselectedCategory,
   onSuccess,
+  onDraftSaved,
+  draftId: openDraftId,
   defaultSubject,
 }: {
   investors: InvestorOpt[];
@@ -94,6 +96,10 @@ export function ScheduleMeetingForm({
    *  the review-meetings list — lets the host close the modal & refresh. The
    *  saved meeting's key details are passed back for a confirmation / invite. */
   onSuccess?: (meeting?: { id?: string; day?: string; time?: string; subject?: string }) => void;
+  /** Called after "Save as draft" instead of going back to the meetings list (lets a modal close). */
+  onDraftSaved?: () => void;
+  /** Reopens a saved draft (?draft=<id> on the New meeting page). */
+  draftId?: string;
   /** Pre-fills the subject line (e.g. "Intro meeting — {lead name}"). */
   defaultSubject?: string;
   /** "new" | "review" | "follow_up" — defaults the Meeting type dropdown. */
@@ -128,6 +134,29 @@ export function ScheduleMeetingForm({
   // the user can confirm "Schedule anyway".
   const [conflicts, setConflicts] = useState<MeetingConflict[] | null>(null);
 
+  // ── Drafts ── saving again updates the draft; scheduling the meeting deletes it.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
+  useEffect(() => {
+    if (!openDraftId) return;
+    let alive = true;
+    fetch(`/api/drafts/${openDraftId}`)
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!alive) return;
+        if (!r.ok || !j.draft) {
+          setErr(j.error ?? "That draft could not be opened.");
+          return;
+        }
+        const d = (j.draft.payload ?? {}) as Record<string, any>;
+        setDraftId(openDraftId);
+        if (["client", "lead", "other"].includes(d.subjectKind)) setSubjectKind(d.subjectKind);
+        if (d.form && typeof d.form === "object") setForm((f) => ({ ...f, ...d.form }));
+      })
+      .catch(() => { if (alive) setErr("That draft could not be opened."); });
+    return () => { alive = false; };
+  }, [openDraftId]);
+
   function set<K extends keyof typeof form>(k: K, v: (typeof form)[K]) {
     setForm((s) => ({ ...s, [k]: v }));
   }
@@ -144,6 +173,42 @@ export function ScheduleMeetingForm({
         : Math.random().toString(36).slice(2, 14);
     set("locationOrLink", `https://meet.jit.si/mfd-${rand}`);
     if (form.meetingMode !== "online") set("meetingMode", "online");
+  }
+
+  /** Who the meeting is with, as the Drafts list should read it. */
+  function subjectLabel(): string {
+    if (subjectKind === "client") return investors.find((i) => i.id === form.investorId)?.name ?? "";
+    if (subjectKind === "lead") return leads.find((l) => l.id === form.leadId)?.name ?? "";
+    return form.otherPartyName.trim();
+  }
+  const hasDraftContent = !!(form.subject.trim() || form.investorId || form.leadId || form.otherPartyName.trim());
+
+  async function saveDraft() {
+    setDraftBusy(true);
+    setErr(null);
+    try {
+      const label = subjectLabel();
+      const res = await fetch("/api/drafts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: draftId ?? undefined,
+          kind: "meeting",
+          title: form.subject.trim() || label,
+          payload: { form, subjectKind, subjectLabel: label },
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(j.error ?? `Could not save the draft (${res.status})`);
+        return;
+      }
+      toast.success(docs.length ? "Saved to drafts — add the documents again when you schedule it" : "Saved to drafts");
+      if (onDraftSaved) onDraftSaved();
+      else router.push("/dashboard/review-meetings");
+    } finally {
+      setDraftBusy(false);
+    }
   }
 
   async function save(force = false) {
@@ -181,6 +246,9 @@ export function ScheduleMeetingForm({
         setErr(j.error ?? `Save failed (${res.status})`);
         return;
       }
+      // The meeting exists now, so the draft it came from is done with (best effort: a draft left behind
+      // can be discarded from the Drafts list).
+      if (draftId) void fetch(`/api/drafts/${draftId}`, { method: "DELETE" }).catch(() => {});
       if (docs.length && j?.id) {
         setUploading(true);
         try {
@@ -433,8 +501,18 @@ export function ScheduleMeetingForm({
         </div>
       )}
 
-      <div className="flex justify-end pt-2 border-t border-border">
-        <button onClick={() => save()} disabled={!canSave || busy || uploading} className="btn-primary">
+      <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-border">
+        <button
+          type="button"
+          onClick={saveDraft}
+          disabled={!hasDraftContent || busy || uploading || draftBusy}
+          title={hasDraftContent ? "Keep this form to finish later" : "Add a subject or pick who it is with first"}
+          className="btn-secondary"
+        >
+          {draftBusy ? <Loader2 className="size-4 animate-spin" /> : <FileClock className="size-4" />}
+          Save as draft
+        </button>
+        <button onClick={() => save()} disabled={!canSave || busy || uploading || draftBusy} className="btn-primary">
           {busy || uploading ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
           {uploading
             ? `Uploading ${docs.length} document${docs.length === 1 ? "" : "s"}…`

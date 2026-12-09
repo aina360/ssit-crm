@@ -13,7 +13,7 @@ import { requireSession } from "@/lib/auth/session";
 import { can, requireAny } from "@/lib/auth/rbac";
 import { tasks, users } from "@/db/schema";
 import { taskMineSql, taskScopeSql } from "@/lib/tasks/access";
-import { bucketStatuses, parseBucket } from "@/lib/tasks/buckets";
+import { bucketStatuses, defaultBucket, parseBucket } from "@/lib/tasks/buckets";
 import { parseScope, scopeFilterSql } from "@/lib/scope/view-filter";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
       if (typeFilter.length) conds.push(inArray(tasks.type, typeFilter as any));
       if (statusFilter.length) conds.push(inArray(tasks.status, statusFilter as any));
       else if (!approval) {
-        const wanted = bucketStatuses(parseBucket(g("bucket")));
+        const wanted = bucketStatuses(parseBucket(g("bucket"), defaultBucket({ due_from: g("due_from"), due_to: g("due_to") })));
         if (wanted) conds.push(inArray(tasks.status, wanted));
       }
       if (approval === "pending") conds.push(eq(tasks.approvalStatus, "pending"));

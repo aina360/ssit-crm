@@ -126,6 +126,7 @@ export function ScheduleMeetingModal({
               preselectedCategory={preselectedCategory}
               defaultSubject={defaultSubject}
               onSuccess={(m) => setSaved({ ...m, name: subjectName })}
+              onDraftSaved={() => onSuccess?.()}
             />
           )}
         </div>
