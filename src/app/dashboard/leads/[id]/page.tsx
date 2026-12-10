@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   ChevronLeft,
   Phone,
@@ -104,7 +104,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
     // Run the 5 secondary queries in parallel — they're all independent of
     // each other and only depend on `lead.id`. This cuts the page's TTFB
     // from ~5x query-latency to ~1x query-latency on slow links.
-    const [owner, serviceRm, relatedTasks, relatedComms, latestRiskList, latestProposalList, meetings] = await Promise.all([
+    const [owner, serviceRm, relatedTasks, relatedComms, latestRiskList, latestProposalList, meetings, loggedActivities] = await Promise.all([
       lead.ownerId
         ? tx.select().from(users).where(eq(users.id, lead.ownerId)).limit(1).then((r) => r[0])
         : Promise.resolve(null),
@@ -151,6 +151,17 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         .where(eq(reviewMeetings.leadId, id))
         .orderBy(desc(reviewMeetings.meetingDate))
         .limit(25),
+      // Calls, visits and notes logged on this lead with "Log call / visit" (the Activity Log module's table).
+      tx
+        .execute(sql`
+          SELECT a.id, a.kind, a.direction, a.status, a.subject, a.notes, a.occurred_at, a.duration_sec,
+                 a.location_label, u.name AS owner_name
+            FROM activities a LEFT JOIN users u ON u.id = a.owner_user_id
+           WHERE a.tenant_id = ${session.tenantId}::uuid AND a.subject_type = 'lead' AND a.subject_id = ${id}::uuid
+           ORDER BY a.occurred_at DESC
+           LIMIT 100
+        `)
+        .then((r) => r.rows as any[]),
     ]);
     return {
       lead,
@@ -161,6 +172,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
       latestRisk: latestRiskList[0],
       latestProposal: latestProposalList[0],
       meetings,
+      loggedActivities,
     };
   });
   if (!data) notFound();
@@ -472,7 +484,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
           <div className="border-b px-4 py-2.5 font-medium flex items-center gap-2">
             <ClipboardList className="size-4" /> Activity timeline
           </div>
-          <ActivityTimeline tasks={data.relatedTasks} comms={data.relatedComms} notes={l.followUpNotes ?? ""} />
+          <ActivityTimeline tasks={data.relatedTasks} comms={data.relatedComms} notes={l.followUpNotes ?? ""} logged={data.loggedActivities} />
         </div>
       </RelatedListSection>
       </RelatedListsContainer>
@@ -481,18 +493,41 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   );
 }
 
+const LOGGED_KIND: Record<string, string> = { call: "Call", visit: "Visit", note: "Note", whatsapp: "WhatsApp", email: "Email", sms: "SMS", other: "Activity" };
+
 function ActivityTimeline({
   tasks: relatedTasks,
   comms,
   notes,
+  logged = [],
 }: {
   tasks: any[];
   comms: any[];
   notes: string;
+  /** Rows of the activities table logged against this lead. */
+  logged?: any[];
 }) {
-  // Merge tasks + comms + notes into a single timeline, newest first
-  type Item = { at: Date; kind: "task" | "comm" | "note"; title: string; meta: string; sub?: string };
+  // Merge tasks + comms + notes + logged calls/visits into a single timeline, newest first
+  type Item = { at: Date; kind: "task" | "comm" | "note" | "activity"; title: string; meta: string; sub?: string };
   const items: Item[] = [];
+
+  for (const a of logged) {
+    const kindLabel = LOGGED_KIND[a.kind] ?? "Activity";
+    items.push({
+      at: new Date(a.occurred_at),
+      kind: "activity",
+      title: `${kindLabel}${a.direction ? ` · ${String(a.direction).replace(/_/g, " ")}` : ""}${a.subject ? ` — ${a.subject}` : ""}`,
+      meta: [
+        a.status ? String(a.status).replace(/_/g, " ") : null,
+        a.duration_sec ? `${Math.max(1, Math.round(a.duration_sec / 60))} min` : null,
+        a.location_label ? `📍 ${a.location_label}` : null,
+        a.owner_name ? `by ${a.owner_name}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      sub: a.notes ?? undefined,
+    });
+  }
 
   for (const t of relatedTasks) {
     items.push({
@@ -553,9 +588,9 @@ function ActivityTimeline({
   return (
     <ul className="divide-y">
       {items.map((i, idx) => {
-        const Icon = i.kind === "task" ? ListChecks : i.kind === "comm" ? MessageCircle : ClipboardList;
+        const Icon = i.kind === "task" ? ListChecks : i.kind === "comm" ? MessageCircle : i.kind === "activity" ? Phone : ClipboardList;
         const tone =
-          i.kind === "task" ? "text-amber-600" : i.kind === "comm" ? "text-blue-600" : "text-emerald-600";
+          i.kind === "task" ? "text-amber-600" : i.kind === "comm" || i.kind === "activity" ? "text-blue-600" : "text-emerald-600";
         return (
           <li key={idx} className="px-4 py-3 flex items-start gap-3">
             <Icon className={`size-4 mt-0.5 ${tone}`} />
