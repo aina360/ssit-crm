@@ -17,6 +17,7 @@ import { tenantIntegrations } from "@/db/schema/tenant_integrations";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { istDay } from "@/lib/dates/ist";
 import { closeSessions, dayClosed, mergeCrmPunches, storedPunchesOf, summarise } from "@/lib/attendance/punches";
+import { hoursFor } from "@/lib/attendance/policy";
 import { loadAttendancePolicy } from "@/lib/attendance/settings";
 import {
   catchUpFrom,
@@ -167,7 +168,7 @@ async function applyDays(tx: Tx, tenantId: string, cfg: EtimeConfig, days: Etime
     const withCrm = mergeCrmPunches(read, stored);
     const usedCrm = withCrm.some((s) => s.via || s.outVia);
     // Once the day is over (a few hours after office end) the last punch counts as the clock out.
-    const sessions = d.sessions && dayClosed(d.day, policy.workEnd) ? closeSessions(withCrm) : withCrm;
+    const sessions = d.sessions && dayClosed(d.day, hoursFor(d.day, policy).end) ? closeSessions(withCrm) : withCrm;
     const punches = JSON.stringify(sessions);
     const inAt = sessions[0].in;
     const outAt = sessions[sessions.length - 1].out;

@@ -17,6 +17,8 @@ export async function loadAttendancePolicy(tx: Tx, tenantId: string): Promise<At
   return {
     workStart: row.workStart ?? DEFAULT_ATTENDANCE_POLICY.workStart,
     workEnd: row.workEnd ?? DEFAULT_ATTENDANCE_POLICY.workEnd,
+    satStart: row.satStart ?? DEFAULT_ATTENDANCE_POLICY.satStart,
+    satEnd: row.satEnd ?? DEFAULT_ATTENDANCE_POLICY.satEnd,
     graceMinutes: row.graceMinutes ?? DEFAULT_ATTENDANCE_POLICY.graceMinutes,
     halfDayMinutes: row.halfDayMinutes ?? DEFAULT_ATTENDANCE_POLICY.halfDayMinutes,
     fullDayMinutes: row.fullDayMinutes ?? DEFAULT_ATTENDANCE_POLICY.fullDayMinutes,

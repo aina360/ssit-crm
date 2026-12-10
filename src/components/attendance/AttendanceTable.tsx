@@ -38,6 +38,10 @@ export type AttRow = {
   late_minutes?: number;
   is_early_out?: boolean;
   early_minutes?: number;
+  is_early_in?: boolean;
+  early_in_minutes?: number;
+  is_late_out?: boolean;
+  late_out_minutes?: number;
 };
 
 /** ISO → "HH:MM" in IST for a time input value. */
@@ -269,7 +273,12 @@ export function AttendanceTable({ rows, canManage, toolbar }: { rows: AttRow[]; 
                     )}
                     {r.is_late && (
                       <span className="text-[9px] px-1 py-px rounded bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title={`Late by ${r.late_minutes ?? 0} min`}>
-                        Late
+                        Late check-in
+                      </span>
+                    )}
+                    {r.is_early_in && (
+                      <span className="text-[9px] px-1 py-px rounded bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300" title={`${r.early_in_minutes ?? 0} min before the start time`}>
+                        Early check-in
                       </span>
                     )}
                   </div>
@@ -288,8 +297,13 @@ export function AttendanceTable({ rows, canManage, toolbar }: { rows: AttRow[]; 
                       hhmm(r.clock_out_at)
                     )}
                     {r.is_early_out && (
-                      <span className="text-[9px] px-1 py-px rounded bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300" title={`Left ${r.early_minutes ?? 0} min early`}>
-                        Early
+                      <span className="text-[9px] px-1 py-px rounded bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300" title={`Left ${r.early_minutes ?? 0} min before the end time`}>
+                        Early check-out
+                      </span>
+                    )}
+                    {r.is_late_out && (
+                      <span className="text-[9px] px-1 py-px rounded bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300" title={`${r.late_out_minutes ?? 0} min after the end time`}>
+                        Late check-out
                       </span>
                     )}
                   </div>

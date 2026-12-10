@@ -87,6 +87,10 @@ export default async function AttendancePage({
         late_minutes: f.lateMinutes,
         is_early_out: f.isEarlyOut,
         early_minutes: f.earlyMinutes,
+        is_early_in: f.isEarlyIn,
+        early_in_minutes: f.earlyInMinutes,
+        is_late_out: f.isLateOut,
+        late_out_minutes: f.lateOutMinutes,
       };
     });
 

@@ -54,6 +54,17 @@ export function InvestorDetailTabs({ moduleKey, tabs }: { moduleKey: string; tab
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
+  // Other parts of the page can jump to a tab, e.g. "Log activity" opens the Activity tab where it shows.
+  useEffect(() => {
+    const onSwitch = (e: Event) => {
+      const d = (e as CustomEvent<{ moduleKey?: string; tab?: string }>).detail;
+      if (d?.moduleKey === moduleKey && d.tab && tabs.some((t) => t.key === d.tab)) setActive(d.tab);
+    };
+    window.addEventListener("ssit:detail-tab", onSwitch);
+    return () => window.removeEventListener("ssit:detail-tab", onSwitch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moduleKey]);
+
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, active);

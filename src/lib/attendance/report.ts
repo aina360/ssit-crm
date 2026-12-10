@@ -4,7 +4,7 @@
  * report-files.ts.
  */
 
-import { ATTENDANCE_STATUS_LABELS, computeAttendanceFlags, isWeekOffDow, type AttendancePolicy } from "./policy";
+import { ATTENDANCE_STATUS_LABELS, computeAttendanceFlags, hoursFor, isWeekOffDow, type AttendancePolicy } from "./policy";
 import { dayClosed, minutesBetween, punchesOf } from "./punches";
 
 export const REPORT_COLUMNS = [
@@ -65,13 +65,14 @@ export function buildReportRow(
   const sessions = punchesOf(entry);
   const inAt = entry?.clock_in_at ?? null;
   const outAt = entry?.clock_out_at ?? null;
-  const closed = dayClosed(date, policy.workEnd, now);
+  const hours = hoursFor(date, policy);
+  const closed = dayClosed(date, hours.end, now);
   const weekOff = isWeekOffDow(new Date(`${date}T00:00:00Z`).getUTCDay(), policy.weekOffDays);
   const status = entry?.status ?? (holiday ? "holiday" : weekOff ? "week_off" : null);
   const working = status === "present" || status === "half_day";
   const flags = computeAttendanceFlags(date, inAt, outAt, policy);
-  const start = Date.parse(`${date}T${policy.workStart}:00+05:30`);
-  const end = Date.parse(`${date}T${policy.workEnd}:00+05:30`);
+  const start = Date.parse(`${date}T${hours.start}:00+05:30`);
+  const end = Date.parse(`${date}T${hours.end}:00+05:30`);
   const late = working && flags.isLate;
   // Before the day is over an out punch may only be a break.
   const early = working && closed && flags.isEarlyOut;
@@ -93,7 +94,7 @@ export function buildReportRow(
     name: person.name,
     department: person.department,
     date: `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`,
-    shift: `G (${policy.workStart}-${policy.workEnd})`,
+    shift: `G (${hours.start}-${hours.end})`,
     in: time(inAt),
     lateIn: duration(late && inAt ? (new Date(inAt).getTime() - start) / 60000 : 0),
     earlyOut: duration(early && outAt ? (end - new Date(outAt).getTime()) / 60000 : 0),

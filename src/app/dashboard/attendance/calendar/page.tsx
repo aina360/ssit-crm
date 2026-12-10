@@ -9,6 +9,7 @@ import {
   ATTENDANCE_STATUS_TONE,
   ATTENDANCE_STATUS_SHORT,
   computeAttendanceFlags,
+  hoursFor,
   fmtMinutes,
   minutesBetween,
   type AttendancePolicy,
@@ -252,14 +253,24 @@ export default async function AttendanceCalendarPage({
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <TodayStat label="Clock in" value={now.inAt ?? "—"} note={now.flags.isLate ? `Late by ${fmtMinutes(now.flags.lateMinutes)}` : undefined} />
+          <TodayStat
+            label="Clock in"
+            value={now.inAt ?? "—"}
+            note={
+              now.flags.isLate
+                ? `Late check-in by ${fmtMinutes(now.flags.lateMinutes)}`
+                : now.flags.isEarlyIn
+                  ? `Early check-in by ${fmtMinutes(now.flags.earlyInMinutes)}`
+                  : undefined
+            }
+          />
           <TodayStat
             label="Clock out"
             value={now.outAt ?? "—"}
-            note={!now.outAt && now.inAt ? "Not clocked out yet" : now.flags.isEarlyOut ? `Early by ${fmtMinutes(now.flags.earlyMinutes)}` : undefined}
+            note={!now.outAt && now.inAt ? "Not clocked out yet" : now.flags.isEarlyOut ? `Early check-out by ${fmtMinutes(now.flags.earlyMinutes)}` : now.flags.isLateOut ? `Late check-out by ${fmtMinutes(now.flags.lateOutMinutes)}` : undefined}
           />
           <TodayStat label={now.soFar != null ? "Worked so far" : "Worked"} value={fmtMinutes(now.soFar ?? now.worked)} />
-          <TodayStat label="Office hours" value={`${data.policy.workStart} – ${data.policy.workEnd}`} />
+          <TodayStat label="Office hours" value={`${hoursFor(today, data.policy).start} – ${hoursFor(today, data.policy).end}`} />
         </div>
         {now.sessions.length > 1 && (
           <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
@@ -333,12 +344,22 @@ export default async function AttendanceCalendarPage({
                       <dt className="text-muted-foreground">In</dt>
                       <dd className={d.flags.isLate ? "font-semibold text-destructive" : "font-semibold"}>{d.inAt ?? "—"}</dd>
                     </div>
+                    {(d.flags.isLate || d.flags.isEarlyIn) && (
+                      <div className={d.flags.isLate ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"}>
+                        {d.flags.isLate ? "Late check-in" : "Early check-in"}
+                      </div>
+                    )}
                     <div className="flex justify-between gap-1">
                       <dt className="text-muted-foreground">Out</dt>
                       <dd className={d.outAt ? (d.flags.isEarlyOut ? "font-semibold text-destructive" : "font-semibold") : "text-muted-foreground"}>
                         {d.outAt ?? (day === todayDay ? "not yet" : "missing")}
                       </dd>
                     </div>
+                    {d.outAt && (d.flags.isEarlyOut || d.flags.isLateOut) && (
+                      <div className={d.flags.isEarlyOut ? "text-destructive" : "text-sky-600 dark:text-sky-400"}>
+                        {d.flags.isEarlyOut ? "Early check-out" : "Late check-out"}
+                      </div>
+                    )}
                     {d.sessions.length > 1 && (
                       <div className="border-t pt-0.5 text-muted-foreground">
                         {d.sessions.map((p) => (

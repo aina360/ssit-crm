@@ -24,6 +24,8 @@ const DAY_MINUTES = 24 * 60;
 const Body = z.object({
   workStart: z.string().regex(HHMM, "expected HH:MM"),
   workEnd: z.string().regex(HHMM, "expected HH:MM"),
+  satStart: z.string().regex(HHMM, "expected HH:MM").optional(),
+  satEnd: z.string().regex(HHMM, "expected HH:MM").optional(),
   graceMinutes: z.number().int().min(0).max(DAY_MINUTES),
   halfDayMinutes: z.number().int().min(0).max(DAY_MINUTES),
   fullDayMinutes: z.number().int().min(0).max(DAY_MINUTES),

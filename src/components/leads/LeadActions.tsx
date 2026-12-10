@@ -350,6 +350,7 @@ function LogActivityDialog({
   const [nextFollowUp, setNextFollowUp] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const toast = useToast();
 
   async function submit() {
     if (!note.trim()) return;
@@ -360,17 +361,24 @@ function LogActivityDialog({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          note,
+          note: note.trim(),
           activityType,
           nextFollowUpAt: nextFollowUp ? new Date(nextFollowUp).toISOString() : undefined,
         }),
       });
-      const j = await res.json();
+      // The body is read defensively: a gateway / server error can come back as plain text, and an
+      // unreadable body used to throw here and leave the dialog open with nothing said.
+      const j = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErr(j.error ?? "Failed");
+        setErr(j.error ?? `Could not save the activity (error ${res.status}). Please try again.`);
         return;
       }
+      toast.success("Activity logged — it is listed under the Activity tab");
       onDone();
+      // Show it: the Activity tab is where logged activity is listed, the Overview tab has no list of it.
+      window.dispatchEvent(new CustomEvent("ssit:detail-tab", { detail: { moduleKey: "leads-detail", tab: "activity" } }));
+    } catch {
+      setErr("Could not reach the server. Check the connection and try again — nothing was saved.");
     } finally {
       setBusy(false);
     }

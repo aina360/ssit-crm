@@ -37,8 +37,11 @@ export function isWeekOff(d: Date): boolean {
 
 /** Work-hours policy used to flag late-in / early-out + half days. */
 export type AttendancePolicy = {
-  workStart: string; // "HH:MM"
-  workEnd: string; // "HH:MM"
+  workStart: string; // "HH:MM" — Monday to Friday
+  workEnd: string; // "HH:MM" — Monday to Friday
+  /** Saturday has its own hours. */
+  satStart: string;
+  satEnd: string;
   graceMinutes: number;
   halfDayMinutes: number;
   fullDayMinutes: number;
@@ -46,8 +49,10 @@ export type AttendancePolicy = {
 };
 
 export const DEFAULT_ATTENDANCE_POLICY: AttendancePolicy = {
-  workStart: "10:00",
-  workEnd: "18:30",
+  workStart: "09:15",
+  workEnd: "18:00",
+  satStart: "10:00",
+  satEnd: "17:00",
   graceMinutes: 10,
   halfDayMinutes: 240,
   fullDayMinutes: 480,
@@ -59,22 +64,47 @@ export function isWeekOffDow(dow: number, weekOffDays: number[]): boolean {
   return (weekOffDays ?? [0]).includes(dow);
 }
 
+/** The office hours for one calendar day: Saturday has its own, every other day uses the weekday hours. */
+export function hoursFor(attendanceDate: string, policy: Pick<AttendancePolicy, "workStart" | "workEnd" | "satStart" | "satEnd">): { start: string; end: string } {
+  const dow = new Date(`${attendanceDate}T00:00:00Z`).getUTCDay();
+  return dow === 6
+    ? { start: policy.satStart || policy.workStart, end: policy.satEnd || policy.workEnd }
+    : { start: policy.workStart, end: policy.workEnd };
+}
+
+export type AttendanceFlags = {
+  /** In after the start time plus the grace period. */
+  isLate: boolean;
+  lateMinutes: number;
+  /** In before the start time. */
+  isEarlyIn: boolean;
+  earlyInMinutes: number;
+  /** Out before the end time. */
+  isEarlyOut: boolean;
+  earlyMinutes: number;
+  /** Out after the end time. */
+  isLateOut: boolean;
+  lateOutMinutes: number;
+};
+
 /**
- * Late-in / early-out flags for one day. Wall times are interpreted in IST
+ * Time flags for one day: late in, early in, early out and late out. Wall times are interpreted in IST
  * (+05:30) — this is an India product, so the explicit offset keeps the result
- * independent of the server's timezone.
+ * independent of the server's timezone. Monday-Friday and Saturday have their own hours (hoursFor).
+ * Only "late in" gets the grace period; early in / early out / late out are against the exact time.
  */
 export function computeAttendanceFlags(
   attendanceDate: string, // "YYYY-MM-DD"
   clockInAt: Date | string | null | undefined,
   clockOutAt: Date | string | null | undefined,
   policy: AttendancePolicy
-): { isLate: boolean; lateMinutes: number; isEarlyOut: boolean; earlyMinutes: number } {
+): AttendanceFlags {
   const inAt = clockInAt ? new Date(clockInAt) : null;
   const outAt = clockOutAt ? new Date(clockOutAt) : null;
   const grace = (policy.graceMinutes ?? 0) * 60000;
-  const expectedStart = new Date(`${attendanceDate}T${policy.workStart}:00+05:30`);
-  const expectedEnd = new Date(`${attendanceDate}T${policy.workEnd}:00+05:30`);
+  const hours = hoursFor(attendanceDate, policy);
+  const expectedStart = new Date(`${attendanceDate}T${hours.start}:00+05:30`);
+  const expectedEnd = new Date(`${attendanceDate}T${hours.end}:00+05:30`);
 
   let isLate = false;
   let lateMinutes = 0;
@@ -86,16 +116,31 @@ export function computeAttendanceFlags(
     }
   }
 
-  let isEarlyOut = false;
-  let earlyMinutes = 0;
-  if (outAt && !isNaN(expectedEnd.getTime())) {
-    const under = expectedEnd.getTime() - grace - outAt.getTime();
-    if (under > 0) {
-      isEarlyOut = true;
-      earlyMinutes = Math.round(under / 60000);
+  let isEarlyIn = false;
+  let earlyInMinutes = 0;
+  if (inAt && !isNaN(expectedStart.getTime())) {
+    const ahead = expectedStart.getTime() - inAt.getTime();
+    if (ahead >= 60000) {
+      isEarlyIn = true;
+      earlyInMinutes = Math.round(ahead / 60000);
     }
   }
-  return { isLate, lateMinutes, isEarlyOut, earlyMinutes };
+
+  let isEarlyOut = false;
+  let earlyMinutes = 0;
+  let isLateOut = false;
+  let lateOutMinutes = 0;
+  if (outAt && !isNaN(expectedEnd.getTime())) {
+    const diff = expectedEnd.getTime() - outAt.getTime();
+    if (diff >= 60000) {
+      isEarlyOut = true;
+      earlyMinutes = Math.round(diff / 60000);
+    } else if (diff <= -60000) {
+      isLateOut = true;
+      lateOutMinutes = Math.round(-diff / 60000);
+    }
+  }
+  return { isLate, lateMinutes, isEarlyIn, earlyInMinutes, isEarlyOut, earlyMinutes, isLateOut, lateOutMinutes };
 }
 
 /** Worked minutes between clock-in and clock-out (clamped ≥ 0). */

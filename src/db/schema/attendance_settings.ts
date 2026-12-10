@@ -13,8 +13,11 @@ export const attendanceSettings = pgTable(
     id,
     tenantId,
     /** Expected clock-in / clock-out wall time, "HH:MM" (interpreted in IST). */
-    workStart: text("work_start").notNull().default("10:00"),
-    workEnd: text("work_end").notNull().default("18:30"),
+    workStart: text("work_start").notNull().default("09:15"),
+    workEnd: text("work_end").notNull().default("18:00"),
+    /** Saturday's own hours. */
+    satStart: text("sat_start").notNull().default("10:00"),
+    satEnd: text("sat_end").notNull().default("17:00"),
     /** Minutes of slack before a late-in / early-out is flagged. */
     graceMinutes: integer("grace_minutes").notNull().default(10),
     /** Worked < this (but > 0) ⇒ treat as a short/half day. Minutes. */

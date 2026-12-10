@@ -8,6 +8,8 @@ import { useToast } from "@/components/ui/Toast";
 type Settings = {
   workStart: string;
   workEnd: string;
+  satStart: string;
+  satEnd: string;
   graceMinutes: number;
   halfDayMinutes: number;
   fullDayMinutes: number;
@@ -29,6 +31,8 @@ export function AttendanceSettingsForm({
 
   const [workStart, setWorkStart] = useState(initial.workStart);
   const [workEnd, setWorkEnd] = useState(initial.workEnd);
+  const [satStart, setSatStart] = useState(initial.satStart);
+  const [satEnd, setSatEnd] = useState(initial.satEnd);
   const [graceMinutes, setGraceMinutes] = useState(initial.graceMinutes);
   const [halfDayMinutes, setHalfDayMinutes] = useState(initial.halfDayMinutes);
   const [fullDayMinutes, setFullDayMinutes] = useState(initial.fullDayMinutes);
@@ -51,6 +55,8 @@ export function AttendanceSettingsForm({
         body: JSON.stringify({
           workStart,
           workEnd,
+          satStart,
+          satEnd,
           graceMinutes: Number(graceMinutes) || 0,
           halfDayMinutes: Number(halfDayMinutes) || 0,
           fullDayMinutes: Number(fullDayMinutes) || 0,
@@ -75,7 +81,7 @@ export function AttendanceSettingsForm({
   return (
     <div className="card-surface p-5 space-y-5 max-w-3xl">
       <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="Work start">
+        <Field label="Work start (Mon–Fri)">
           <input
             type="time"
             value={workStart}
@@ -84,7 +90,7 @@ export function AttendanceSettingsForm({
             className="input-base"
           />
         </Field>
-        <Field label="Work end">
+        <Field label="Work end (Mon–Fri)">
           <input
             type="time"
             value={workEnd}
@@ -94,7 +100,14 @@ export function AttendanceSettingsForm({
           />
         </Field>
 
-        <Field label="Grace period (minutes)">
+        <Field label="Saturday start">
+          <input type="time" value={satStart} onChange={(e) => setSatStart(e.target.value)} disabled={!canManage} className="input-base" />
+        </Field>
+        <Field label="Saturday end">
+          <input type="time" value={satEnd} onChange={(e) => setSatEnd(e.target.value)} disabled={!canManage} className="input-base" />
+        </Field>
+
+        <Field label="Grace period (minutes, late check-in only)">
           <input
             type="number"
             min={0}
