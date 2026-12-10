@@ -9,13 +9,12 @@
  * meeting but may not see every AMC meeting.
  */
 
-import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { withTenant } from "@/db/client";
 import type { SessionUser } from "@/lib/auth/session";
 import { AMC_MODE_LABEL } from "@/db/schema";
 import { AddAmcMeetingButton } from "@/components/amc-empanelments/AddAmcMeetingButton";
-import { ExpandableNote } from "@/components/amc-empanelments/ExpandableNote";
+import { AmcMeetingsTable } from "@/components/amc-empanelments/AmcMeetingsTable";
 import { amcParticipantSql } from "@/lib/amc/meeting-participation";
 
 type MeetingRow = {
@@ -101,53 +100,22 @@ export async function AmcMeetingsView({
           No AMC meetings recorded yet.{canAdd ? " Use “Create meeting” to add the first one." : ""}
         </div>
       ) : (
-        <div className="card-surface table-scroll">
-          <table className="w-full text-xs min-w-[1100px]">
-            <thead className="bg-muted/50 text-muted-foreground sticky top-0 z-10">
-              <tr>
-                <th className="px-3 py-2 text-left">Date</th>
-                <th className="px-3 py-2 text-left">AMC</th>
-                <th className="px-3 py-2 text-left">Subject</th>
-                <th className="px-3 py-2 text-left">Mode</th>
-                <th className="px-3 py-2 text-left">Attendees</th>
-                <th className="px-3 py-2 text-left">Collaborators</th>
-                <th className="px-3 py-2 text-left">Notes</th>
-                <th className="px-3 py-2 text-left">Follow-up</th>
-                <th className="px-3 py-2 text-left">Added by</th>
-              </tr>
-            </thead>
-            <tbody>
-              {meetings.map((m) => (
-                <tr key={m.id} className="border-t hover:bg-slate-50/60 align-top">
-                  <td className="px-3 py-2 whitespace-nowrap">{fmt(m.meeting_date)}</td>
-                  <td className="px-3 py-2">
-                    {linkAmc ? (
-                      <Link href={`/dashboard/amc-empanelments/${m.amc_id}?tab=meetings`} className="font-medium hover:underline">
-                        {m.amc_name}
-                      </Link>
-                    ) : (
-                      <span className="font-medium">{m.amc_name}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">{m.subject}</td>
-                  <td className="px-3 py-2">
-                    {m.mode ? <span className="chip bg-secondary text-[10px]">{AMC_MODE_LABEL[m.mode] ?? m.mode}</span> : <span className="text-muted-foreground">—</span>}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">{m.attendees || "—"}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{m.collaborator_names || "—"}</td>
-                  {/* Three lines in the table, the whole text in a popup on click. */}
-                  <td className="px-3 py-2">
-                    <ExpandableNote text={m.notes} title={`Notes — ${m.amc_name}: ${m.subject}`} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <ExpandableNote text={m.follow_up} title={`Follow-up — ${m.amc_name}: ${m.subject}`} />
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">{m.author_name || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AmcMeetingsTable
+          linkAmc={linkAmc}
+          rows={meetings.map((m) => ({
+            id: m.id,
+            date: fmt(m.meeting_date),
+            amcId: m.amc_id,
+            amcName: m.amc_name,
+            subject: m.subject,
+            mode: m.mode ? (AMC_MODE_LABEL[m.mode] ?? m.mode) : null,
+            attendees: m.attendees,
+            collaborators: m.collaborator_names,
+            notes: m.notes,
+            followUp: m.follow_up,
+            addedBy: m.author_name,
+          }))}
+        />
       )}
     </div>
   );
