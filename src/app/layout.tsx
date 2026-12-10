@@ -36,9 +36,6 @@ export const metadata: Metadata = {
     "mutual fund distributor CRM",
     "MFD practice management",
     "portfolio tracking India",
-    "financial advisor CRM India",
-    "IFA software",
-    "wealth management CRM",
   ],
   alternates: { canonical: "/" },
   openGraph: {

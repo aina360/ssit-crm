@@ -1,6 +1,6 @@
 /**
  * Public "Financial Health Check" — accessed via /fd/<token>. The lead/client
- * fills their own sections (no advisor assessment) before the meeting; on
+ * fills their own sections before the meeting; on
  * submit it flows into the CRM discovery record. No-auth route.
  */
 
@@ -51,22 +51,22 @@ export default async function PublicDiscoveryPage({ params }: { params: Promise<
           )}
           <div>
             <h1 className="text-lg font-bold">Financial Health Check</h1>
-            <p className="text-xs text-muted-foreground">for {data.tenant?.name ?? "your advisor"}</p>
+            <p className="text-xs text-muted-foreground">for {data.tenant?.name ?? "your mutual fund distributor"}</p>
           </div>
         </div>
 
         {already ? (
           <div className="card-surface p-8 text-center">
             <h2 className="font-semibold">Thank you — your details are already submitted.</h2>
-            <p className="text-sm text-muted-foreground mt-2">Your advisor will review them before your meeting. You can close this page.</p>
+            <p className="text-sm text-muted-foreground mt-2">Our team will go through them before your meeting. You can close this page.</p>
           </div>
         ) : (
           <>
             <p className="text-sm text-muted-foreground mb-4 max-w-2xl">
-              This helps {data.tenant?.name ?? "your advisor"} understand your finances before you meet. It takes about
+              This helps {data.tenant?.name ?? "your mutual fund distributor"} prepare for your meeting. It takes about
               10 minutes. Nothing is shared with anyone else — and your live financial health score updates as you fill it.
             </p>
-            <PublicDiscoveryForm token={token} initialData={initial as DiscoveryData} firmName={data.tenant?.name ?? "your advisor"} />
+            <PublicDiscoveryForm token={token} initialData={initial as DiscoveryData} firmName={data.tenant?.name ?? "your mutual fund distributor"} />
           </>
         )}
       </div>

@@ -48,7 +48,7 @@ export function PublicDiscoveryForm({ token, initialData, firmName }: { token: s
   return (
     <div className="space-y-3">
       {err && <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</div>}
-      <DiscoveryForm initialData={initialData} clientMode onSubmit={submit} submitLabel="Submit to my advisor" saving={saving} />
+      <DiscoveryForm initialData={initialData} clientMode onSubmit={submit} submitLabel="Submit" saving={saving} />
     </div>
   );
 }
