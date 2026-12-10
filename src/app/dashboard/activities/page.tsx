@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { sql } from "drizzle-orm";
-import { Phone, MapPin, StickyNote, Activity as ActivityIcon, MessageCircle } from "lucide-react";
+import { Phone, MapPin, StickyNote, Activity as ActivityIcon } from "lucide-react";
 import { withTenant } from "@/db/client";
 import { dataScopeSqlFor } from "@/lib/auth/data-scope";
 import { requireSession } from "@/lib/auth/session";
@@ -9,10 +8,9 @@ import { loadMeetingRmOptions } from "@/lib/meetings/export-options";
 import { ExportMeetingsButton } from "@/components/review-meetings/ExportMeetingsButton";
 import { ExportActivitiesButton } from "@/components/activities/ExportActivitiesButton";
 import { can } from "@/lib/auth/rbac";
-import { formatDate } from "@/lib/utils";
 import { CompactFilterBar } from "@/components/common/CompactFilterBar";
 import { CustomViews } from "@/components/common/CustomViews";
-import { ContactQuickActions } from "@/components/common/ContactQuickActions";
+import { ActivityLogTable } from "@/components/activities/ActivityLogTable";
 import { LogActivityButton } from "@/components/activities/ActivityLogger";
 import { dateRangeCond, dateRangeFilter } from "@/lib/filters/date-range";
 import { ScopeFilterBar } from "@/components/common/ScopeFilterBar";
@@ -25,16 +23,6 @@ const KIND_OPTS = [
   { value: "call", label: "Calls" }, { value: "visit", label: "Visits" }, { value: "note", label: "Notes" },
   { value: "whatsapp", label: "WhatsApp" }, { value: "email", label: "Email" }, { value: "sms", label: "SMS" },
 ];
-const KIND_META: Record<string, { icon: any; tone: string; label: string }> = {
-  call: { icon: Phone, tone: "bg-blue-50 text-blue-700", label: "Call" },
-  visit: { icon: MapPin, tone: "bg-emerald-50 text-emerald-700", label: "Visit" },
-  note: { icon: StickyNote, tone: "bg-slate-50 text-slate-600", label: "Note" },
-  whatsapp: { icon: MessageCircle, tone: "bg-emerald-50 text-emerald-700", label: "WhatsApp" },
-  email: { icon: MessageCircle, tone: "bg-violet-50 text-violet-700", label: "Email" },
-  sms: { icon: MessageCircle, tone: "bg-blue-50 text-blue-700", label: "SMS" },
-  other: { icon: ActivityIcon, tone: "bg-slate-50 text-slate-600", label: "Other" },
-};
-
 export default async function ActivitiesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireSession();
   const firmWide = can(session.roles, "dashboard.view.owner", (session as any).permissions);
@@ -109,7 +97,6 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
   );
 
   const s = data.stats;
-  const hrefFor = (t: string, id: string) => (t === "investor" ? `/dashboard/investors/${id}` : t === "lead" ? `/dashboard/leads/${id}` : `/dashboard/families/${id}`);
 
   return (
     <div className="space-y-6 max-w-7xl">
@@ -177,49 +164,25 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
         {data.rows.length === 0 ? (
           <div className="p-12 text-center text-sm text-muted-foreground">No activities yet. Use <strong>Log activity</strong>, or <strong>Check In</strong> / <strong>Log activity</strong> from a client or lead.</div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground border-b sticky top-0 z-10 bg-card">
-              <tr>
-                <th className="text-left px-4 py-2 font-medium">Type</th>
-                <th className="text-left py-2 font-medium">Subject / Client</th>
-                <th className="text-left py-2 font-medium">Outcome</th>
-                <th className="text-left py-2 font-medium">Owner</th>
-                <th className="text-left py-2 font-medium">When</th>
-                <th className="text-right py-2 font-medium pr-4">Reach</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((a) => {
-                const km = KIND_META[a.kind] ?? KIND_META.other;
-                const Icon = km.icon;
-                return (
-                  <tr key={a.id} className="border-b last:border-0 hover:bg-secondary/40 align-top">
-                    <td className="px-4 py-3">
-                      <span className={`chip text-[10px] inline-flex items-center gap-1 ${km.tone}`}><Icon className="size-3" /> {km.label}</span>
-                      {a.direction && <div className="text-[10px] text-muted-foreground mt-1 capitalize">{a.direction}</div>}
-                    </td>
-                    <td className="py-3">
-                      <div className="font-medium">{a.subject || <span className="text-muted-foreground italic">—</span>}</div>
-                      <Link href={hrefFor(a.subject_type, a.subject_id)} className="text-[11px] text-brand-cyan hover:underline">{a.subject_name ?? "(unknown)"}</Link>
-                    </td>
-                    <td className="py-3 text-xs max-w-[280px]">
-                      <div className="truncate text-muted-foreground">{a.notes ?? "—"}</div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">
-                        {a.status ? <span className="capitalize">{a.status.replace(/_/g, " ")}</span> : null}
-                        {a.duration_sec ? ` · ${Math.round(a.duration_sec / 60)}m` : ""}
-                        {a.location_label ? ` · 📍 ${a.location_label}` : ""}
-                      </div>
-                    </td>
-                    <td className="py-3 text-xs whitespace-nowrap">{a.owner_name ?? "—"}</td>
-                    <td className="py-3 text-xs whitespace-nowrap">{formatDate(a.occurred_at)}</td>
-                    <td className="py-3 pr-4 text-right">
-                      <ContactQuickActions phone={a.subject_phone} message={a.subject_name ? `Hi ${String(a.subject_name).split(" ")[0]}, ` : undefined} show={["whatsapp", "call"]} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <ActivityLogTable
+            rows={data.rows.map((a) => ({
+              id: a.id,
+              kind: a.kind,
+              direction: a.direction,
+              status: a.status,
+              subject: a.subject,
+              notes: a.notes,
+              occurredAt: new Date(a.occurred_at).toISOString(),
+              durationSec: a.duration_sec ?? null,
+              locationLabel: a.location_label ?? null,
+              nextFollowupAt: a.next_followup_at ? new Date(a.next_followup_at).toISOString() : null,
+              ownerName: a.owner_name ?? null,
+              subjectType: a.subject_type,
+              subjectId: a.subject_id,
+              subjectName: a.subject_name ?? null,
+              subjectPhone: a.subject_phone ?? null,
+            }))}
+          />
         )}
       </div>
     </div>
