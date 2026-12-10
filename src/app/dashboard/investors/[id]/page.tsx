@@ -24,6 +24,7 @@ import { formatINR, formatDate, formatRelative, formatPhone, isValidIndianMobile
 import { RenewSubscriptionButton } from "@/components/investors/RenewSubscriptionButton";
 import { ClientCallLog } from "@/components/investors/ClientCallLog";
 import { canViewPortfolio } from "@/lib/investors/access";
+import { can } from "@/lib/auth/rbac";
 import { ClientMeetingNotes } from "@/components/investors/ClientMeetingNotes";
 import { SUBSCRIPTION_CATEGORIES, SUBSCRIPTION_FREQUENCIES } from "@/lib/subscriptions";
 import { CheckInButton, LogActivityButton } from "@/components/activities/ActivityLogger";
@@ -35,6 +36,8 @@ import { RecommendedActions } from "@/components/investors/RecommendedActions";
 import { AiClientBrief } from "@/components/investors/AiClientBrief";
 import { BestTimeBadge } from "@/components/investors/BestTimeBadge";
 import { OnboardingWizardButton } from "@/components/investors/OnboardingWizard";
+import { ClientEventsButton } from "@/components/investors/ClientEvents";
+import { ClientEventChips } from "@/components/investors/ClientEventChips";
 import { OverflowMenu } from "@/components/leads/LeadHeaderTools";
 import { QuickCommsPanel } from "@/components/investors/QuickCommsPanel";
 import { ActivityTimeline } from "@/components/investors/ActivityTimeline";
@@ -546,9 +549,15 @@ export default async function InvestorDetailPage({ params }: { params: Promise<{
                 </span>
               )}
             </div>
+            {/* Labels: the events this client was invited to / came to. */}
+            <ClientEventChips tenantId={session.tenantId} investorId={inv.id} />
             <div className="flex flex-wrap items-center gap-2 mt-3">
               {/* Primary action — the thing an RM does most from this page */}
               <LogActivityButton subject={{ type: "investor", id: inv.id, name: inv.name, phone: inv.phone }} label="Meeting notes" variant="primary" />
+              <ClientEventsButton
+                investorId={inv.id}
+                canEdit={can(session.roles, "investor.edit.all", session.permissions) || can(session.roles, "investor.edit.assigned", session.permissions)}
+              />
               <OnboardingWizardButton
                 investorId={inv.id}
                 investor={{

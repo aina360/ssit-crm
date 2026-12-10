@@ -30,6 +30,7 @@ import { TableDensityToggle, useTableDensity } from "@/components/common/TableDe
 import { FloatingBulkBar } from "@/components/common/FloatingBulkBar";
 import { BULK_FIELD_GROUPS } from "@/lib/investors/bulk-fields";
 import { InvestorSidePeek, type SidePeekInvestor } from "@/components/investors/InvestorSidePeek";
+import { EventChip, EVENT_STATUS_LABEL, type ClientEventMark } from "@/components/investors/ClientEvents";
 
 export type InvestorTableRow = {
   id: string;
@@ -49,6 +50,8 @@ export type InvestorTableRow = {
   completeness: number;
   /** Only carried when the birthday view is on — see InvestorTableFlags. */
   dob?: string | null;
+  /** Events this client was marked for (invited / came / not invited). */
+  events?: ClientEventMark[];
 };
 
 export type InvestorTableFlags = {
@@ -306,6 +309,21 @@ export function InvestorsTable({
                       />
                       <span className="hover:text-brand-navy hover:underline">{i.name}</span>
                     </div>
+                    {i.events && i.events.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 mt-1 font-normal">
+                        {i.events.slice(0, 2).map((m) => (
+                          <EventChip key={m.eventKey} mark={m} small />
+                        ))}
+                        {i.events.length > 2 && (
+                          <span
+                            className="text-[10px] text-muted-foreground"
+                            title={i.events.slice(2).map((m) => `${m.eventLabel}: ${EVENT_STATUS_LABEL[m.status]}`).join("\n")}
+                          >
+                            +{i.events.length - 2} more
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </td>
                   {flags.showBirthday && (
                     <td data-col="birthday" className={`${isCompact ? "py-1.5" : "py-2.5"} ${isCompact ? "text-[11px]" : "text-xs"} whitespace-nowrap`}>

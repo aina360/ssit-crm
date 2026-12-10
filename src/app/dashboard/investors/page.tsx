@@ -148,7 +148,7 @@ export default async function InvestorsPage({
   const scopeSel = parseScope(sp as Record<string, string | undefined>);
   const showScopePicker = canPickScope(session);
 
-  const { rows, total, kanbanRows, rms, allIds, dupCount, scopeUnits, scopeMembers, kpi } = await withTenant(session.tenantId, async (tx) => {
+  const { rows, total, kanbanRows, rms, allIds, dupCount, scopeUnits, scopeMembers, kpi, eventsByClient } = await withTenant(session.tenantId, async (tx) => {
     // Filters live in one shared helper so the page and the Excel export apply
     // identical WHERE logic. Tenant isolation is handled by RLS.
     // Row scope: an RM sees only their own book, a branch head only their
@@ -328,7 +328,21 @@ export default async function InvestorsPage({
     `);
     const kpi = (kpiRes.rows[0] as { total: number; added_today: number; active: number; review_due: number } | undefined) ?? { total: 0, added_today: 0, active: 0, review_due: 0 };
 
-    return { rows: r, total: Number(c[0]?.c ?? 0), kanbanRows, rms, allIds, dupCount, scopeUnits, scopeMembers, kpi };
+    // Event labels for the clients on this page (invited / came / not invited).
+    const eventsByClient: Record<string, { eventKey: string; eventLabel: string; status: "invited_came" | "invited_not_came" | "not_invited" }[]> = {};
+    if (r.length) {
+      const ev = await tx.execute(sql`
+        SELECT investor_id, event_key, event_label, status FROM client_event_status
+         WHERE tenant_id = ${session.tenantId}::uuid
+           AND investor_id IN (${sql.join(r.map((i: any) => sql`${i.id}::uuid`), sql`, `)})
+         ORDER BY event_label
+      `);
+      for (const e of ev.rows as any[]) {
+        (eventsByClient[e.investor_id] ??= []).push({ eventKey: e.event_key, eventLabel: e.event_label, status: e.status });
+      }
+    }
+
+    return { rows: r, total: Number(c[0]?.c ?? 0), kanbanRows, rms, allIds, dupCount, scopeUnits, scopeMembers, kpi, eventsByClient };
   }, { userId: session.userId, branchId: session.branchId, roles: session.roles });
 
   const rmOptions = (rms ?? []).map((r: any) => ({ value: String(r.id), label: r.name ?? "—" }));
@@ -353,6 +367,7 @@ export default async function InvestorsPage({
     dormDays: dormancyDays(i as any),
     completeness: clientCompleteness(i as any).score,
     dob: birthdayView ? (i.dob as any) ?? null : null,
+    events: eventsByClient[i.id] ?? [],
   }));
 
   return (

@@ -48,6 +48,7 @@ export * from "./service_request_attachments";
 export * from "./dhandho";
 export * from "./social_media_posts";
 export * from "./form_drafts";
+export * from "./client_events";
 export * from "./leave";
 export * from "./leave_settings";
 export * from "./attendance";
