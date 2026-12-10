@@ -307,8 +307,9 @@ export type ScopeBreakdown = {
 export async function loadScopeBreakdown(
   tx: any,
   /** `distinct`: count distinct values of this column - needed when `from` repeats a record per participant. */
-  o: { from: SQL; owner: string; where: SQL; distinct?: string }
+  o: { from: SQL; owner: string; where: SQL; distinct?: string; /** Most people / sub-branches listed (default 12). */ limit?: number }
 ): Promise<ScopeBreakdown> {
+  const limit = Math.max(1, Math.min(200, Math.floor(o.limit ?? 12)));
   const counted = o.distinct ? sql`COUNT(DISTINCT ${sql.raw(o.distinct)})` : sql`COUNT(*)`;
   const [byDeskRes, byRmRes] = await Promise.all([
     tx.execute(sql`
@@ -319,7 +320,7 @@ export async function loadScopeBreakdown(
       WHERE ${o.where}
       GROUP BY sbd.id, sbd.name
       ORDER BY n DESC
-      LIMIT 12
+      LIMIT ${limit}
     `),
     tx.execute(sql`
       SELECT COALESCE(sbu.name, 'Unassigned') AS label, sbu.id AS rm_id, ${counted}::int AS n
@@ -328,7 +329,7 @@ export async function loadScopeBreakdown(
       WHERE ${o.where}
       GROUP BY sbu.id, sbu.name
       ORDER BY n DESC
-      LIMIT 12
+      LIMIT ${limit}
     `),
   ]);
   return {

@@ -97,6 +97,7 @@ export default async function TasksPage({
     // Sub-branch / RM view filter. A task belongs to the desk of whoever it is
     // ASSIGNED to, or — when nobody is assigned yet — whoever raised it, so an
     // unassigned task still shows under the desk that created it.
+    const scopeCondIdx = conds.length;
     conds.push(scopeFilterSql(scopeSel, session.tenantId, ["tasks.assignee_id", "tasks.created_by_id"]));
 
     // View-tab scope: tasks assigned TO me, or tasks I assigned (created).
@@ -132,6 +133,10 @@ export default async function TasksPage({
     }
     const dr = dateRangeCond(sp, "created", "tasks.created_at");
     if (dr) conds.push(dr);
+
+    // The By sub-branch / By RM cards count EVERY status under the other filters (dates, search...), and
+    // are not cut down by the sub-branch / person already picked, so picking one leaves the others to switch to.
+    const chipConds = conds.filter((_, i) => i !== scopeCondIdx);
 
     // Counts for the Open / Completed / Closed buttons: every filter applied except the status itself.
     const statusRows = await tx
@@ -246,13 +251,22 @@ export default async function TasksPage({
     const kpi = (kpiRes.rows[0] as { total: number; open: number; overdue: number; completed: number } | undefined) ?? { total: 0, open: 0, overdue: 0, completed: 0 };
     // Tasks per sub-branch and per person (a task sits with its assignee, or its
     // creator while unassigned), under the same wall + filters as the list.
-    const breakdown = showScopePicker
-      ? await loadScopeBreakdown(tx, {
-          from: sql`tasks LEFT JOIN users ON users.id = tasks.assignee_id`,
-          owner: "COALESCE(tasks.assignee_id, tasks.created_by_id)",
-          where: sql`${where ?? sql`TRUE`}`,
-        })
-      : { byDesk: [], byRm: [] };
+    let breakdown: Awaited<ReturnType<typeof loadScopeBreakdown>> = { byDesk: [], byRm: [] };
+    if (showScopePicker) {
+      const breakdownFrom = sql`tasks LEFT JOIN users ON users.id = tasks.assignee_id`;
+      const breakdownOwner = "COALESCE(tasks.assignee_id, tasks.created_by_id)";
+      // Sub-branch cards ignore the pick entirely; the person cards keep the sub-branch pick only.
+      const [byDesk, byRm] = await Promise.all([
+        loadScopeBreakdown(tx, { from: breakdownFrom, owner: breakdownOwner, where: sql`${and(...chipConds) ?? sql`TRUE`}`, limit: 60 }),
+        loadScopeBreakdown(tx, {
+          from: breakdownFrom,
+          owner: breakdownOwner,
+          where: sql`${and(...chipConds, scopeFilterSql({ ...scopeSel, rm: "" }, session.tenantId, ["tasks.assignee_id", "tasks.created_by_id"])) ?? sql`TRUE`}`,
+          limit: 60,
+        }),
+      ]);
+      breakdown = { byDesk: byDesk.byDesk, byRm: byRm.byRm };
+    }
     const draftCount = draftsAllowed ? await countDrafts(tx, session, "task") : undefined;
     const drafts = showDrafts ? await listDrafts(tx, session, "task") : [];
     return { rows, statusRows, rms: rmRows.rows as any[], total, tags: tagRows.rows as any[], scopeUnits, scopeMembers, kpi, breakdown, draftCount, drafts };
