@@ -22,6 +22,7 @@ import { LeadDocumentsSection } from "@/components/leads/LeadDocumentsSection";
 import { formatDate, formatRelative } from "@/lib/utils";
 import { LeadActions } from "@/components/leads/LeadActions";
 import { EmailRelatedList } from "@/components/comms/EmailRelatedList";
+import { ClientNotes } from "@/components/investors/ClientNotes";
 import { WhatsAppRelatedList } from "@/components/comms/WhatsAppRelatedList";
 import { InvestorDetailTabs } from "@/components/investors/InvestorDetailTabs";
 import { CheckInButton, LogActivityButton } from "@/components/activities/ActivityLogger";
@@ -59,6 +60,7 @@ const LEAD_DETAIL_SECTIONS: RelatedListDef[] = [
   { key: "converted_banner", label: "Converted-to-client banner" },
   { key: "edit_panel", label: "Editable details" },
   { key: "documents", label: "Documents & attachments" },
+  { key: "notes", label: "Notes", placeBefore: "emails" },
   { key: "emails", label: "Emails" },
   { key: "whatsapp", label: "WhatsApp" },
   { key: "meetings", label: "Meetings" },
@@ -70,7 +72,7 @@ const LEAD_DETAIL_TABS = [
   { key: "overview", label: "Overview", sections: ["signals", "blueprint", "onboarding", "converted_banner"] },
   { key: "details", label: "Details", sections: ["edit_panel"] },
   { key: "documents", label: "Documents", sections: ["documents"] },
-  { key: "activity", label: "Activity", sections: ["whatsapp", "emails", "meetings", "activity"] },
+  { key: "activity", label: "Activity", sections: ["notes", "whatsapp", "emails", "meetings", "activity"] },
 ];
 
 export const dynamic = "force-dynamic";
@@ -424,6 +426,12 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
 
       {/* MFD-defined custom fields (renders only if the firm has defined any). */}
       <CustomFieldsCard entity="lead" recordId={l.id} initialValues={(l as any).customFields ?? null} />
+
+      {/* Running note log — same as on a client: one row per note, attributed and timestamped, with
+          optional images / PDFs. Self-fetching island, so it never blocks the page render. */}
+      <RelatedListSection moduleKey="leads-detail" sectionKey="notes">
+        <ClientNotes apiBase={`/api/leads/${l.id}/activity-notes`} who="lead" />
+      </RelatedListSection>
 
       <RelatedListSection moduleKey="leads-detail" sectionKey="whatsapp">
         <WhatsAppRelatedList entityType="lead" entityId={l.id} entityName={l.name} entityPhone={l.phone} />

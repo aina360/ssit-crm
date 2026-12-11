@@ -58,6 +58,11 @@ export type RelatedListDef = {
   required?: boolean;
   /** Off by default — user has to opt in. */
   defaultHidden?: boolean;
+  /**
+   * For a section added after people saved their own order: show it just above this section instead of
+   * at the very end. Only used when the saved order does not list this section yet.
+   */
+  placeBefore?: string;
 };
 
 type Prefs = {
@@ -175,7 +180,10 @@ export function RelatedListsManager({
       }
     }
     for (const s of sections) {
-      if (!seen.has(s.key)) out.push(s);
+      if (seen.has(s.key)) continue;
+      const at = s.placeBefore ? out.findIndex((o) => o.key === s.placeBefore) : -1;
+      if (at >= 0) out.splice(at, 0, s);
+      else out.push(s);
     }
     return out;
   }, [sections, prefs]);

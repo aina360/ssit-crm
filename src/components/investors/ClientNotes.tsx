@@ -34,9 +34,21 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function ClientNotes({ investorId }: { investorId: string }) {
+/**
+ * The same running log works for a client and for a lead: pass `investorId` for a client, or `apiBase` (the
+ * notes endpoint, e.g. /api/leads/<id>/activity-notes) and `who` ("lead") for another record.
+ */
+export function ClientNotes({
+  investorId,
+  apiBase,
+  who = "client",
+}: {
+  investorId?: string;
+  apiBase?: string;
+  who?: "client" | "lead";
+}) {
   const toast = useToast();
-  const base = `/api/investors/${investorId}/notes`;
+  const base = apiBase ?? `/api/investors/${investorId}/notes`;
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -214,7 +226,7 @@ export function ClientNotes({ investorId }: { investorId: string }) {
               />
             </label>
             <span className="text-[11px] text-muted-foreground">
-              Visible to everyone who can open this client · Ctrl+Enter to save
+              Visible to everyone who can open this {who} · Ctrl+Enter to save
             </span>
           </div>
           <button
