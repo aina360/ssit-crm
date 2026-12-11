@@ -21,6 +21,7 @@ import { TableDensityToggle, useTableDensity } from "@/components/common/TableDe
 import { FloatingBulkBar } from "@/components/common/FloatingBulkBar";
 import { leadBulkGroups } from "@/lib/leads/bulk-fields";
 import { LeadSidePeek, type SidePeekLead } from "@/components/leads/LeadSidePeek";
+import { EventChip, EVENT_STATUS_LABEL, type ClientEventMark } from "@/components/investors/ClientEvents";
 
 type Row = {
   id: string;
@@ -38,6 +39,8 @@ type Row = {
   createdAt: string | null;
   owner: string | null;
   score: number;
+  /** Events this lead was marked for (invited / came / not invited). */
+  events?: ClientEventMark[];
 };
 
 const toneStyles: Record<string, string> = {
@@ -225,6 +228,21 @@ export function LeadsTable({ rows, sort, dir = "desc" }: { rows: Row[]; sort: st
                       <Avatar src={l.avatarUrl ? `/api/leads/${l.id}/avatar` : null} name={l.name} size={isCompact ? 22 : 28} />
                       <div>
                         <span className="hover:text-brand-navy hover:underline">{l.name}</span>
+                        {l.events && l.events.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1 mt-0.5 font-normal">
+                            {l.events.slice(0, 2).map((m) => (
+                              <EventChip key={m.eventKey} mark={m} small />
+                            ))}
+                            {l.events.length > 2 && (
+                              <span
+                                className="text-[10px] text-muted-foreground"
+                                title={l.events.slice(2).map((m) => `${m.eventLabel}: ${EVENT_STATUS_LABEL[m.status]}`).join("\n")}
+                              >
+                                +{l.events.length - 2} more
+                              </span>
+                            )}
+                          </div>
+                        )}
                         {(l.phone || l.email) && (
                           <div className="text-[11px] text-muted-foreground mt-0.5 space-x-2 font-mono">
                             {l.phone && <span>{l.phone}</span>}

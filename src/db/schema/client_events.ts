@@ -3,6 +3,7 @@ import { id, tenantId, timestamps } from "./_shared";
 import { tenants } from "./tenants";
 import { users } from "./users";
 import { investors } from "./investors";
+import { leads } from "./leads";
 
 /**
  * Whether a client was invited to one of the firm's events, and if so whether they came.
@@ -40,3 +41,24 @@ export const clientEventStatus = pgTable(
 );
 
 export type ClientEventStatusRow = typeof clientEventStatus.$inferSelect;
+
+/** The same mark on a lead. It moves onto the client when the lead is converted. */
+export const leadEventStatus = pgTable(
+  "lead_event_status",
+  {
+    id,
+    tenantId: tenantId.references(() => tenants.id),
+    leadId: uuid("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "cascade" }),
+    eventKey: text("event_key").notNull(),
+    eventLabel: text("event_label").notNull(),
+    status: text("status", { enum: CLIENT_EVENT_STATUSES }).notNull(),
+    setByUserId: uuid("set_by_user_id").references(() => users.id),
+    ...timestamps,
+  },
+  (t) => ({
+    onePerEvent: uniqueIndex("lead_event_status_uq").on(t.tenantId, t.leadId, t.eventKey),
+    byLead: index("lead_event_status_lead_idx").on(t.tenantId, t.leadId),
+  })
+);

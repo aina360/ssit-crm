@@ -23,6 +23,8 @@ import { formatDate, formatRelative } from "@/lib/utils";
 import { LeadActions } from "@/components/leads/LeadActions";
 import { EmailRelatedList } from "@/components/comms/EmailRelatedList";
 import { ClientNotes } from "@/components/investors/ClientNotes";
+import { ClientEventsButton } from "@/components/investors/ClientEvents";
+import { LeadEventChips } from "@/components/leads/LeadEventChips";
 import { WhatsAppRelatedList } from "@/components/comms/WhatsAppRelatedList";
 import { InvestorDetailTabs } from "@/components/investors/InvestorDetailTabs";
 import { CheckInButton, LogActivityButton } from "@/components/activities/ActivityLogger";
@@ -232,6 +234,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               {data.owner && <span className="text-muted-foreground">· owned by {data.owner.name}</span>}
               {data.serviceRm && <span className="text-muted-foreground">· serviced by {data.serviceRm.name}</span>}
             </div>
+            {/* Labels: the events this lead was invited to / came to. */}
+            <LeadEventChips tenantId={session.tenantId} leadId={l.id} />
           </div>
           <div className="flex flex-col items-end gap-2 shrink-0">
             <RowActions
@@ -316,6 +320,10 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
           <div className="flex flex-wrap items-center gap-2">
             <CheckInButton subject={{ type: "lead", id: l.id, name: l.name, phone: l.phone }} />
             <LogActivityButton subject={{ type: "lead", id: l.id, name: l.name, phone: l.phone }} label="Log call / visit" variant="secondary" />
+            <ClientEventsButton
+              apiBase={`/api/leads/${l.id}/events`}
+              canEdit={can(session.roles, "lead.edit.all", session.permissions) || can(session.roles, "lead.edit.assigned", session.permissions) || l.ownerId === session.userId}
+            />
             <OverflowMenu>
               <ChangeLogButton entityType="lead" entityId={l.id} />
               <RecordAutomations subject={{ type: "lead", id: l.id }} />

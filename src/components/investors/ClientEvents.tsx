@@ -41,7 +41,9 @@ export function EventChip({ mark, small }: { mark: ClientEventMark; small?: bool
 
 type EventOption = { key: string; label: string };
 
-export function ClientEventsButton({ investorId, canEdit }: { investorId: string; canEdit: boolean }) {
+/** For a client pass `investorId`; for another record (a lead) pass its events endpoint as `apiBase`. */
+export function ClientEventsButton({ investorId, apiBase, canEdit }: { investorId?: string; apiBase?: string; canEdit: boolean }) {
+  const base = apiBase ?? `/api/investors/${investorId}/events`;
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -61,7 +63,7 @@ export function ClientEventsButton({ investorId, canEdit }: { investorId: string
     let alive = true;
     setLoading(true);
     setErr(null);
-    fetch(`/api/investors/${investorId}/events`)
+    fetch(base)
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!alive) return;
@@ -77,7 +79,7 @@ export function ClientEventsButton({ investorId, canEdit }: { investorId: string
     return () => {
       alive = false;
     };
-  }, [open, investorId]);
+  }, [open, base]);
 
   useEffect(() => {
     if (!open) return;
@@ -98,7 +100,7 @@ export function ClientEventsButton({ investorId, canEdit }: { investorId: string
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch(`/api/investors/${investorId}/events`, {
+      const res = await fetch(base, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ eventKey: key, status }),
@@ -135,7 +137,7 @@ export function ClientEventsButton({ investorId, canEdit }: { investorId: string
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="btn-secondary text-xs inline-flex items-center gap-1"
-        title="Mark which events this client was invited to"
+        title="Mark which events this person was invited to"
       >
         <CalendarDays className="size-3.5" /> Events
       </button>
@@ -205,7 +207,7 @@ export function ClientEventsButton({ investorId, canEdit }: { investorId: string
 
           {marks.length > 0 && (
             <div className="border-t pt-3">
-              <div className="text-xs font-medium text-muted-foreground mb-1.5">Marked for this client</div>
+              <div className="text-xs font-medium text-muted-foreground mb-1.5">Marked here</div>
               <ul className="space-y-1.5">
                 {marks.map((m) => (
                   <li key={m.eventKey} className="flex items-center justify-between gap-2">

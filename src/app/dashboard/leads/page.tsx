@@ -381,8 +381,23 @@ export default async function LeadsPage({
       : { units: [] };
     const scopeMembers = showScopePicker ? await loadScopeMembers(tx, session, scopeSel) : [];
 
+    // Event labels for the leads on this page (invited / came / not invited).
+    const eventsByLead: Record<string, { eventKey: string; eventLabel: string; status: "invited_came" | "invited_not_came" | "not_invited" }[]> = {};
+    if (rows.length) {
+      const ev = await tx.execute(sql`
+        SELECT lead_id, event_key, event_label, status FROM lead_event_status
+         WHERE tenant_id = ${session.tenantId}::uuid
+           AND lead_id IN (${sql.join(rows.map((r: any) => sql`${r.lead.id}::uuid`), sql`, `)})
+         ORDER BY event_label
+      `);
+      for (const e of ev.rows as any[]) {
+        (eventsByLead[e.lead_id] ??= []).push({ eventKey: e.event_key, eventLabel: e.event_label, status: e.status });
+      }
+    }
+
     return {
       rows,
+      eventsByLead,
       rms: rmRows.rows as any[],
       total,
       kpi,
@@ -433,6 +448,7 @@ export default async function LeadsPage({
       // Persisted deterministic score (src/lib/leads/score.ts) — written on
       // create + every stage transition, backfilled for historic rows.
       score: l.leadScore ?? 0,
+      events: data.eventsByLead[l.id] ?? [],
     };
   });
   if (sortKey === "score") tableRows.sort((a, b) => (dir === "asc" ? a.score - b.score : b.score - a.score));

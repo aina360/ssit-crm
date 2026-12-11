@@ -53,6 +53,17 @@ export async function carryLeadRecords(
     `);
   });
 
+  // Event marks (invited / came / not invited) follow the person onto the client.
+  await step("events", async (sp) => {
+    await sp.execute(sql`
+      INSERT INTO client_event_status (tenant_id, investor_id, event_key, event_label, status, set_by_user_id)
+      SELECT tenant_id, ${investorId}::uuid, event_key, event_label, status, set_by_user_id
+        FROM lead_event_status
+       WHERE tenant_id = ${tenantId}::uuid AND lead_id = ${leadId}::uuid
+      ON CONFLICT (tenant_id, investor_id, event_key) DO NOTHING
+    `);
+  });
+
   // Calls, visits, notes ... logged against the lead - the client's history and Engagement notes.
   await step("activities", async (sp) => {
     await sp.execute(sql`
