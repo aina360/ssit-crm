@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Check, Loader2, X } from "lucide-react";
+import { CalendarDays, Check, Loader2, Plus, X } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 export type ClientEventMark = { eventKey: string; eventLabel: string; status: StatusKey };
@@ -55,6 +55,9 @@ export function ClientEventsButton({ investorId, apiBase, canEdit }: { investorI
   const [invited, setInvited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /** The "Add new event" box: shown while typing a new event's name. */
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
   const box = useRef<HTMLDivElement>(null);
 
   // Load the firm's events and this client's marks each time it opens.
@@ -130,6 +133,39 @@ export function ClientEventsButton({ investorId, apiBase, canEdit }: { investorI
     setErr(null);
   };
 
+  /** Add a new event to the firm's list, then select it so the answer can be given right away. */
+  async function addEvent() {
+    const label = newName.trim();
+    if (label.length < 2) {
+      setErr("Type the event's name (at least 2 letters).");
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch(base, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ label }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.event) {
+        setErr(j.error ?? `Could not add the event (${res.status})`);
+        return;
+      }
+      const ev: EventOption = j.event;
+      setEvents((prev) => (prev.some((e) => e.key === ev.key) ? prev : [...prev, ev].sort((a, b) => a.label.localeCompare(b.label))));
+      setNewName("");
+      setAdding(false);
+      pick(ev.key);
+      toast.success(`Event added: ${ev.label}`);
+    } catch {
+      setErr("Could not reach the server. Nothing was added.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="relative" ref={box}>
       <button
@@ -150,12 +186,14 @@ export function ClientEventsButton({ investorId, apiBase, canEdit }: { investorI
             <div className="py-6 grid place-items-center text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
             </div>
-          ) : events.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              The firm has no events yet. Events are added where lead events are managed (for example while adding a lead).
-            </p>
           ) : (
             <>
+              {events.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  The firm has no events yet.{canEdit ? " Add the first one below." : ""}
+                </p>
+              )}
+              {events.length > 0 && (
               <label className="block">
                 <div className="text-xs font-medium mb-1">Event</div>
                 <select
@@ -172,6 +210,58 @@ export function ClientEventsButton({ investorId, apiBase, canEdit }: { investorI
                   ))}
                 </select>
               </label>
+              )}
+
+              {canEdit && (adding || events.length === 0 ? (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium">New event</div>
+                  <div className="flex gap-2">
+                    <input
+                      value={newName}
+                      onChange={(e) => setNewName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void addEvent();
+                        }
+                      }}
+                      maxLength={120}
+                      placeholder="e.g. Mumbai Investor Meet 2026"
+                      className="flex-1 min-w-0 border rounded-md px-3 py-2 text-sm bg-background"
+                      autoFocus={events.length > 0}
+                    />
+                    <button
+                      type="button"
+                      onClick={addEvent}
+                      disabled={busy || newName.trim().length < 2}
+                      className="btn-primary text-xs inline-flex items-center gap-1 disabled:opacity-60"
+                    >
+                      {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />} Add
+                    </button>
+                  </div>
+                  {events.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdding(false);
+                        setNewName("");
+                        setErr(null);
+                      }}
+                      className="text-xs text-muted-foreground hover:underline"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAdding(true)}
+                  className="text-xs text-brand-cyan hover:underline inline-flex items-center gap-1"
+                >
+                  <Plus className="size-3.5" /> Add new event
+                </button>
+              ))}
 
               {eventKey && canEdit && (
                 <div className="space-y-2">

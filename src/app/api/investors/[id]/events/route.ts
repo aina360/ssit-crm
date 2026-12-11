@@ -4,6 +4,7 @@ import { handleApiError } from "@/lib/api/error-handler";
  *
  *   GET /api/investors/[id]/events — the firm's event list, and what this client is marked with
  *   PUT /api/investors/[id]/events — mark the client for one event, or clear the mark (status: null)
+ *   POST /api/investors/[id]/events — add a new event to the firm's list ({ label }); adding one that exists is a no-op
  *
  * The events are the firm's own list (the one lead events use). Whoever may open the client may read
  * this; changing it needs the right to edit clients.
@@ -17,7 +18,7 @@ import { requireSession } from "@/lib/auth/session";
 import { requireAny } from "@/lib/auth/rbac";
 import { assertActiveLicense } from "@/lib/auth/license";
 import { assertCanViewClient } from "@/lib/investors/access";
-import { listLeadEvents } from "@/lib/leads/events";
+import { ensureLeadEvent, listLeadEvents } from "@/lib/leads/events";
 import { recordAudit, clientMetaFromHeaders } from "@/lib/audit";
 import { CLIENT_EVENT_STATUSES, clientEventStatus, investors } from "@/db/schema";
 
@@ -55,6 +56,24 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       return { events, statuses };
     });
     return NextResponse.json(out);
+  } catch (err: any) {
+    return handleApiError(err);
+  }
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  try {
+    const session = await requireSession();
+    requireAny(session.roles, ["investor.edit.all", "investor.edit.assigned"], session.permissions);
+    await assertActiveLicense(session.tenantId, session.roles);
+    const parse = z.object({ label: z.string().trim().min(2).max(120) }).safeParse(await req.json().catch(() => ({})));
+    if (!parse.success) return NextResponse.json({ error: "an event name is required (2 to 120 characters)" }, { status: 400 });
+    const event = await withTenant(session.tenantId, async (tx) => {
+      await loadClient(tx, session, id);
+      return ensureLeadEvent(tx, session.tenantId, parse.data.label);
+    });
+    return NextResponse.json({ event }, { status: 201 });
   } catch (err: any) {
     return handleApiError(err);
   }
