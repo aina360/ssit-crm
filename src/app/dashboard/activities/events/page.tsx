@@ -14,6 +14,8 @@ import { listLeadEvents } from "@/lib/leads/events";
 import { CompactFilterBar } from "@/components/common/CompactFilterBar";
 import { dateRangeFilter } from "@/lib/filters/date-range";
 import { EventClientTable } from "@/components/activities/EventClientTable";
+import { EventRmTable } from "@/components/activities/EventRmTable";
+import { canPickScope, loadScopeUnits } from "@/lib/scope/view-filter";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +31,9 @@ export default async function EventReportPage({ searchParams }: { searchParams: 
     session.tenantId,
     async (tx) => ({
       // Loaded without the RM pick, so the RM list in the filter stays complete once one is chosen.
-      all: await loadEventReport(tx, session, { sp: { ...sp, rm: undefined, unit: undefined } }),
+      all: await loadEventReport(tx, session, { sp: { ...sp, rm: undefined } }),
       events: await listLeadEvents(tx, session.tenantId),
+      units: canPickScope(session) ? (await loadScopeUnits(tx, session)).units : [],
     }),
     { userId: session.userId, branchId: session.branchId, roles: session.roles }
   );
@@ -46,7 +49,7 @@ export default async function EventReportPage({ searchParams }: { searchParams: 
 
   const download = (rmId?: string | null) => {
     const p = new URLSearchParams();
-    for (const k of ["event", "created_from", "created_to"]) if (sp[k]) p.set(k, sp[k] as string);
+    for (const k of ["event", "unit", "created_from", "created_to"]) if (sp[k]) p.set(k, sp[k] as string);
     const pick = rmId ?? rm;
     if (pick) p.set("rm", pick);
     return `/api/activities/export-events?${p.toString()}`;
@@ -64,7 +67,7 @@ export default async function EventReportPage({ searchParams }: { searchParams: 
         </h1>
         {rows.length > 0 && (
           <a href={download()} download className="btn-primary text-xs inline-flex items-center gap-1.5">
-            <Download className="size-3.5" /> Download report
+            <Download className="size-3.5" /> Export data
           </a>
         )}
       </div>
@@ -73,6 +76,7 @@ export default async function EventReportPage({ searchParams }: { searchParams: 
         totalCount={rows.length}
         filters={[
           { type: "select", key: "event", label: "Event", options: data.events.map((e) => ({ value: e.key, label: e.label })) },
+          ...(data.units.length > 0 ? [{ type: "select" as const, key: "unit", label: "Department", options: data.units.map((u) => ({ value: u.value, label: u.label })) }] : []),
           ...(rmOptions.length > 1 || rm ? [{ type: "select" as const, key: "rm", label: "RM", options: rmOptions }] : []),
           dateRangeFilter("created", "Marked on"),
         ]}
@@ -83,7 +87,14 @@ export default async function EventReportPage({ searchParams }: { searchParams: 
           Nothing marked for these filters yet. Use the <strong>Events</strong> button on a client or lead.
         </div>
       ) : (
-        summary.map((s) => {
+        <>
+        <section className="card-surface p-4 space-y-3" aria-label="RM wise">
+          <h2 className="text-sm font-semibold">Events — RM wise</h2>
+          <div className="table-scroll">
+            <EventRmTable summary={summary} total />
+          </div>
+        </section>
+        {summary.map((s) => {
           const mine = byRm.get(s.rmId ?? "none") ?? [];
           return (
             <section key={s.rmId ?? "none"} className="card-surface p-4 space-y-3">
@@ -109,7 +120,8 @@ export default async function EventReportPage({ searchParams }: { searchParams: 
               </details>
             </section>
           );
-        })
+        })}
+        </>
       )}
     </div>
   );

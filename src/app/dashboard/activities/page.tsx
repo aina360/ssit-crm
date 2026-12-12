@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { sql } from "drizzle-orm";
-import { Phone, MapPin, StickyNote, Activity as ActivityIcon } from "lucide-react";
+import { Phone, MapPin, StickyNote, CalendarDays, Activity as ActivityIcon } from "lucide-react";
 import { withTenant } from "@/db/client";
 import { dataScopeSqlFor } from "@/lib/auth/data-scope";
 import { requireSession } from "@/lib/auth/session";
@@ -7,10 +8,8 @@ import { resolveMeetingScope } from "@/lib/auth/data-scope";
 import { loadMeetingRmOptions } from "@/lib/meetings/export-options";
 import { ExportMeetingsButton } from "@/components/review-meetings/ExportMeetingsButton";
 import { ExportActivitiesButton } from "@/components/activities/ExportActivitiesButton";
-import { ExportEventReportButton } from "@/components/activities/ExportEventReportButton";
 import { EventReportSection } from "@/components/activities/EventReportSection";
 import { loadEventReport } from "@/lib/events/report";
-import { listLeadEvents } from "@/lib/leads/events";
 import { can } from "@/lib/auth/rbac";
 import { CompactFilterBar } from "@/components/common/CompactFilterBar";
 import { CustomViews } from "@/components/common/CustomViews";
@@ -97,8 +96,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       const exportUnits = showScopePicker ? scopeUnits : (await loadScopeUnits(tx, session)).units;
       // Event invitations (clients and leads), cut to what this person may see and to the page's filters.
       const eventRows = await loadEventReport(tx, session, { sp, mine: sp.mine === "1" });
-      const eventOptions = await listLeadEvents(tx, session.tenantId);
-      return { rows: rows.rows as any[], stats: stats.rows[0] as any, scopeUnits, scopeMembers, breakdown, exportRms, exportUnits, eventRows, eventOptions };
+      return { rows: rows.rows as any[], stats: stats.rows[0] as any, scopeUnits, scopeMembers, breakdown, exportRms, exportUnits, eventRows };
     },
     { userId: session.userId, branchId: session.branchId, roles: session.roles }
   );
@@ -117,11 +115,12 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
             units={data.exportUnits ?? []}
             rms={(data.exportRms ?? []).map((r: any) => ({ value: String(r.id), label: r.name ?? "—" }))}
           />
-          <ExportEventReportButton
-            events={data.eventOptions.map((e) => ({ value: e.key, label: e.label }))}
-            units={data.exportUnits ?? []}
-            rms={(data.exportRms ?? []).map((r: any) => ({ value: String(r.id), label: r.name ?? "—" }))}
-          />
+          <Link
+            href="/dashboard/activities/events"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary"
+          >
+            <CalendarDays className="size-3.5" /> Export event report
+          </Link>
           <ExportMeetingsButton
             label="Export meetings"
             units={data.exportUnits ?? []}

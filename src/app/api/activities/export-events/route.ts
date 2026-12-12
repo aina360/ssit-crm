@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/error-handler";
 /**
  * GET /api/activities/export-events - the event report as .xlsx: who was invited to the firm's events and who
- * came, one row per client / lead per event, plus an RM-wise summary sheet.
+ * came: the RM-wise counts first, then one row per client / lead per event.
  *
  * Filters (all optional):
  *   created_from / created_to   yyyy-mm-dd, inclusive - the day the answer was marked
@@ -83,6 +83,16 @@ export async function GET(req: NextRequest) {
       "Invited, not came": s.notCame,
       "Not invited": s.notInvited,
     }));
+    if (summary.length > 1) {
+      const total = (k: "Invited" | "Invited & came" | "Invited, not came" | "Not invited") => summary.reduce((n, s) => n + s[k], 0);
+      summary.push({
+        RM: "Total",
+        Invited: total("Invited"),
+        "Invited & came": total("Invited & came"),
+        "Invited, not came": total("Invited, not came"),
+        "Not invited": total("Not invited"),
+      });
+    }
 
     const sheet = (data: Record<string, any>[], empty: string) => {
       // Always emit at least a header row so an empty filter still downloads a valid file.
@@ -91,8 +101,8 @@ export async function GET(req: NextRequest) {
       return ws;
     };
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, sheet(detail, "Client name"), "Events");
-    XLSX.utils.book_append_sheet(wb, sheet(summary, "RM"), "RM summary");
+    XLSX.utils.book_append_sheet(wb, sheet(summary, "RM"), "RM wise");
+    XLSX.utils.book_append_sheet(wb, sheet(detail, "Client name"), "Clients");
     const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
 
     const stamp = new Date().toISOString().slice(0, 10);
