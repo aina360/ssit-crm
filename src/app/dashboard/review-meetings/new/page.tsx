@@ -42,7 +42,7 @@ export default async function NewReviewMeetingPage({
         WHERE tenant_id = ${session.tenantId}::uuid AND status = 'active' AND deleted_at IS NULL
           AND ${invScope}
         ORDER BY (next_review_at IS NULL) DESC, next_review_at ASC NULLS FIRST, name
-        LIMIT 300
+        LIMIT 20000
       `),
       tx.execute(sql`
         SELECT id, name, phone, stage
@@ -50,7 +50,7 @@ export default async function NewReviewMeetingPage({
         WHERE tenant_id = ${session.tenantId}::uuid AND converted_investor_id IS NULL AND stage NOT IN ('lost', 'cold', 'not_interested')
             AND ${leadScope}
         ORDER BY updated_at DESC
-        LIMIT 300
+        LIMIT 20000
       `),
       // Families that have a primary investor — a family meeting attaches to the
       // primary investor + the familyId (family_review path).
@@ -66,9 +66,8 @@ export default async function NewReviewMeetingPage({
     ]);
     const investorRows = invRes.rows as any[];
     const leadRows = leadRes.rows as any[];
-    // Booking from a client / lead page pre-selects them. Only the first few hundred
-    // are listed above, so make sure the pre-selected one is always in the list (still
-    // behind the same data wall).
+    // Booking from a client / lead page pre-selects them. Make sure the pre-selected one is
+    // always in the list, whatever its status (still behind the same data wall).
     if (sp.investorId && UUID_RE.test(sp.investorId) && !investorRows.some((r) => r.id === sp.investorId)) {
       const one = await tx.execute(sql`
         SELECT id, name, pan, segment_tag, last_review_at, next_review_at

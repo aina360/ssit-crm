@@ -564,7 +564,8 @@ function SearchSelect({
   const needle = q.trim().toLowerCase();
   const local = needle ? options.filter((o) => `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(needle)) : options;
   const seen = new Set(local.map((o) => o.value));
-  const filtered = [...local, ...remote.filter((o) => !seen.has(o.value))].slice(0, 50);
+  // Every match is listed - an RM scrolls their whole book, not the first 50 of it.
+  const filtered = [...local, ...remote.filter((o) => !seen.has(o.value))];
 
   // Search the whole book on the server once two letters are typed.
   useEffect(() => {
@@ -639,8 +640,9 @@ function SearchSelect({
             {filtered.length === 0 && (
               <li className="px-3 py-2 text-xs text-muted-foreground">{searching ? "Searching…" : "No matches"}</li>
             )}
+            {/* content-visibility: rows off screen are not laid out, so a book of thousands still scrolls smoothly. */}
             {filtered.map((o) => (
-              <li key={o.value}>
+              <li key={o.value} style={{ contentVisibility: "auto", containIntrinsicSize: "auto 32px" }}>
                 <button
                   type="button"
                   onClick={() => { setPicked(o); onChange(o.value); setOpen(false); setQ(""); }}
@@ -652,13 +654,10 @@ function SearchSelect({
               </li>
             ))}
           </ul>
-          {(searching || filtered.length >= 50) && (
+          {(searching || filtered.length > 0) && (
             <div className="px-3 py-1.5 text-[11px] text-muted-foreground border-t border-border">
-              {searching ? "Searching your whole book…" : "Showing 50 — refine your search."}
+              {searching ? "Searching your whole book…" : `${filtered.length} listed`}
             </div>
-          )}
-          {remoteKind && needle.length < 2 && options.length >= 50 && (
-            <div className="px-3 py-1.5 text-[11px] text-muted-foreground border-t border-border">Type 2+ letters to search everyone.</div>
           )}
         </div>
       )}
