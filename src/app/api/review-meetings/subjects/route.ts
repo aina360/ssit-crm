@@ -35,9 +35,9 @@ export async function GET(req: NextRequest) {
       if (kind === "client") {
         const scope = await investorScopeSql(tx, session, "investors").catch(() => sql`FALSE`);
         const r = await tx.execute(sql`
-          SELECT id, name, pan, segment_tag
+          SELECT id, name, pan, segment_tag, status
           FROM investors
-          WHERE tenant_id = ${session.tenantId}::uuid AND status = 'active' AND deleted_at IS NULL
+          WHERE tenant_id = ${session.tenantId}::uuid AND deleted_at IS NULL
             AND ${scope}
             AND (name ILIKE ${like} OR pan ILIKE ${like} OR phone ILIKE ${like})
           ORDER BY (lower(name) = lower(${q})) DESC, starts_with(lower(name), lower(${q})) DESC, name
@@ -46,7 +46,8 @@ export async function GET(req: NextRequest) {
         return (r.rows as any[]).map((i) => ({
           value: String(i.id),
           label: String(i.name),
-          sub: `${i.pan ?? ""}${i.segment_tag ? " · " + i.segment_tag : ""}`,
+          // Every client is listed; one that is not active says so.
+          sub: [i.pan, i.segment_tag, i.status && i.status !== "active" ? i.status : null].filter(Boolean).join(" · "),
         }));
       }
       const scope = await leadScopeSql(tx, session, "leads").catch(() => sql`FALSE`);

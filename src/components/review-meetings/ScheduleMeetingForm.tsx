@@ -56,7 +56,7 @@ function labelType(t: string): string {
   return t.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-type InvestorOpt = { id: string; name: string; pan: string; segment_tag: string | null };
+type InvestorOpt = { id: string; name: string; pan: string | null; segment_tag: string | null; status?: string | null };
 type LeadOpt = { id: string; name: string; phone: string | null; stage: string };
 type FamilyOpt = { id: string; family_name: string; primary_investor_id: string; primary_name: string };
 type Kind = "client" | "lead" | "other";
@@ -325,7 +325,7 @@ export function ScheduleMeetingForm({
       {subjectKind === "client" && (
         <Field label="Client">
           <SearchSelect
-            options={investors.map((i) => ({ value: i.id, label: i.name, sub: `${i.pan}${i.segment_tag ? " · " + i.segment_tag : ""}` }))}
+            options={investors.map((i) => ({ value: i.id, label: i.name, sub: [i.pan, i.segment_tag, i.status && i.status !== "active" ? i.status : null].filter(Boolean).join(" · ") }))}
             value={form.investorId}
             onChange={(v) => set("investorId", v)}
             placeholder="Search a client by name or PAN…"

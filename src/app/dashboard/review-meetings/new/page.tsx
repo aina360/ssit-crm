@@ -37,9 +37,9 @@ export default async function NewReviewMeetingPage({
       }).catch(() => sql`FALSE`);
     const [invRes, leadRes, famRes] = await Promise.all([
       tx.execute(sql`
-        SELECT id, name, pan, segment_tag, last_review_at, next_review_at
+        SELECT id, name, pan, segment_tag, status, last_review_at, next_review_at
         FROM investors
-        WHERE tenant_id = ${session.tenantId}::uuid AND status = 'active' AND deleted_at IS NULL
+        WHERE tenant_id = ${session.tenantId}::uuid AND deleted_at IS NULL
           AND ${invScope}
         ORDER BY (next_review_at IS NULL) DESC, next_review_at ASC NULLS FIRST, name
         LIMIT 20000
@@ -67,10 +67,10 @@ export default async function NewReviewMeetingPage({
     const investorRows = invRes.rows as any[];
     const leadRows = leadRes.rows as any[];
     // Booking from a client / lead page pre-selects them. Make sure the pre-selected one is
-    // always in the list, whatever its status (still behind the same data wall).
+    // always in the list (still behind the same data wall).
     if (sp.investorId && UUID_RE.test(sp.investorId) && !investorRows.some((r) => r.id === sp.investorId)) {
       const one = await tx.execute(sql`
-        SELECT id, name, pan, segment_tag, last_review_at, next_review_at
+        SELECT id, name, pan, segment_tag, status, last_review_at, next_review_at
         FROM investors
         WHERE id = ${sp.investorId}::uuid AND tenant_id = ${session.tenantId}::uuid AND deleted_at IS NULL
           AND ${invScope}
