@@ -25,9 +25,9 @@ const TYPE_LABEL: Record<string, string> = {
   discovery_call: "Discovery Call", new_client_kickoff: "Client Kickoff", product_demo: "Product Demo",
   sales_pitch: "Sales Pitch", follow_up_call: "Follow-up Call", follow_up_visit: "Follow-up Visit", other: "Other",
 };
-const CATEGORY_LABEL: Record<string, string> = { review: "Review", new: "New", follow_up: "Follow-up" };
+const CATEGORY_LABEL: Record<string, string> = { review: "Review", new: "New", follow_up: "Follow-up", service: "Service" };
 const CATEGORY_TONE: Record<string, string> = {
-  review: "bg-brand-cyan-light text-brand-cyan-deep", new: "bg-violet-50 text-violet-700", follow_up: "bg-amber-50 text-amber-700",
+  review: "bg-brand-cyan-light text-brand-cyan-deep", new: "bg-violet-50 text-violet-700", follow_up: "bg-amber-50 text-amber-700", service: "bg-emerald-50 text-emerald-700",
 };
 const MODE_LABEL: Record<string, string> = { office: "Office", client_place: "Client Place", online: "Online", phone: "Phone" };
 const MODE_TONE: Record<string, string> = {

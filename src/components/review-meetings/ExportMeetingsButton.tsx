@@ -34,6 +34,7 @@ const CATEGORIES: Array<[string, string]> = [
   ["review", "Review"],
   ["new", "New"],
   ["follow_up", "Follow-up"],
+  ["service", "Service"],
 ];
 
 export function ExportMeetingsButton({ units, rms, label = "Export" }: { units: Unit[]; rms: Rm[]; label?: string }) {

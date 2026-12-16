@@ -35,8 +35,8 @@ const REVIEW_OVERDUE_DAYS = 100;
  * 91–99 in neither.
  */
 const WINDOW_DAYS = REVIEW_OVERDUE_DAYS - 1;
-const MEETING_CATEGORIES = ["review", "new", "follow_up"];
-const MEETING_TYPE_LABEL: Record<string, string> = { review: "Review", new: "New", follow_up: "Follow-up" };
+const MEETING_CATEGORIES = ["review", "new", "follow_up", "service"];
+const MEETING_TYPE_LABEL: Record<string, string> = { review: "Review", new: "New", follow_up: "Follow-up", service: "Service" };
 
 type RmRow = {
   rm_id: string | null;
@@ -56,7 +56,7 @@ export async function AdminRmReviewSection({
   session: SessionUser;
   /** ?rm= — narrows the table to one relationship manager. */
   rmId?: string;
-  /** ?mtype= — count only review / new / follow_up meetings. Default: all of them. */
+  /** ?mtype= — count only review / new / follow_up / service meetings. Default: all of them. */
   meetingType?: string;
 }) {
   const mtype = MEETING_CATEGORIES.includes(meetingType ?? "") ? meetingType : undefined;

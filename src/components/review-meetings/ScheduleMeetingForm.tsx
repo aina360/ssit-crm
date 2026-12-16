@@ -26,20 +26,22 @@ const TIME_SLOTS: Array<{ value: string; label: string }> = (() => {
   return out;
 })();
 
-// User-facing meeting type = the three categories the firm cares about.
+// User-facing meeting type = the categories the firm cares about.
 const CATEGORY_OPTIONS = [
   ["new", "New Meeting"],
   ["review", "Review Meeting"],
   ["follow_up", "Follow-up Meeting"],
+  ["service", "Service Meeting"],
 ] as const;
 
 // The API still stores a granular `meetingType` (enum) alongside `category`;
 // map each user-facing category to one representative type so the UI stays to
-// the three options the user asked for.
+// the options the user asked for.
 const TYPE_FOR_CATEGORY: Record<string, string> = {
   new: "new_investment_discussion",
   review: "portfolio_review",
   follow_up: "follow_up_call",
+  service: "service_discussion",
 };
 
 const MODES = [
@@ -114,7 +116,7 @@ export function ScheduleMeetingForm({
     leadId: preselectedLeadId ?? "",
     otherPartyName: "",
     subject: defaultSubject ?? "",
-    category: (["new", "review", "follow_up"].includes(preselectedCategory ?? "") ? preselectedCategory! : "review"),
+    category: (["new", "review", "follow_up", "service"].includes(preselectedCategory ?? "") ? preselectedCategory! : "review"),
     meetingDay: def.day,
     meetingTime: def.time,
     durationMinutes: "30",

@@ -401,6 +401,7 @@ export default async function ReviewMeetingsPage({
                     { value: "review", label: "Review" },
                     { value: "new", label: "New" },
                     { value: "follow_up", label: "Follow-up" },
+                    { value: "service", label: "Service" },
                   ],
                 },
                 {
@@ -447,6 +448,7 @@ export default async function ReviewMeetingsPage({
                       { id: "upcoming", name: "Upcoming", params: "status=scheduled,confirmed" },
                       { id: "reviews", name: "Review meetings", params: "category=review" },
                       { id: "new", name: "New / Follow-ups", params: "category=new,follow_up" },
+                      { id: "service", name: "Service meetings", params: "category=service" },
                       { id: "completed", name: "Completed", params: "status=completed" },
                     ]}
                   />

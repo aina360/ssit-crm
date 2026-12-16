@@ -28,8 +28,9 @@ import { id, tenantId, timestamps } from "./_shared";
  *   - 'review'      → marks investor.lastReviewAt + nextReviewAt on completion
  *   - 'new'         → first-time meeting (discovery / kickoff / sales pitch)
  *   - 'follow_up'   → references a parent meeting via `parentMeetingId`
+ *   - 'service'     → a servicing visit / call with an existing client
  */
-export const MEETING_CATEGORIES = ["review", "new", "follow_up"] as const;
+export const MEETING_CATEGORIES = ["review", "new", "follow_up", "service"] as const;
 
 /** Specific agenda for the meeting. Extended with new/follow-up flavors. */
 export const REVIEW_MEETING_TYPES = [

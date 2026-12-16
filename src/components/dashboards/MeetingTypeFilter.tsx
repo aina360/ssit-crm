@@ -14,6 +14,7 @@ export const MEETING_TYPE_OPTIONS = [
   { value: "review", label: "Review meetings" },
   { value: "new", label: "New meetings" },
   { value: "follow_up", label: "Follow-up meetings" },
+  { value: "service", label: "Service meetings" },
 ] as const;
 
 export function MeetingTypeFilter({ selected }: { selected?: string }) {
